@@ -1,463 +1,628 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>放得下 FitIn</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>放得下 FitIn 3D</title>
+<meta name="claude:search" content="搬家前的房間擺放規劃工具，可以在 2D 平面圖和 3D 立體視角之間切換。從左側目錄把床、書桌、衣櫃、書櫃、沙發、鋼琴和比例參考用的人物放進房間，拖曳、旋轉、複製或移除；超出牆面或擋住門時會變紅並提示。外觀類似室內設計或座位規劃軟體。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
 <style>
-  :root {
-    --bg: #eceeeb; --stage: #e4e8e5; --panel: #ffffff; --panel-2: #f3f5f2;
-    --line: #dde2dd; --line-2: #c9d0ca;
-    --fg: #17211f; --fg-2: #52605c; --fg-3: #84908c;
-    --accent: #1c6f62; --accent-fg: #ffffff; --accent-soft: #dcefe8; --accent-ink: #145247;
-    --select: #ee8a1e; --danger: #c43f2e; --danger-soft: #fbe3df;
-    --paper: #fbfaf6; --grid: rgba(40, 60, 80, .07); --grid2: rgba(40, 60, 80, .16); --wall: #2f3a42;
-    --shadow: 0 1px 2px rgba(20, 35, 30, .08), 0 6px 20px rgba(20, 35, 30, .1);
-    --r: 10px;
-  }
-  * { box-sizing: border-box; }
-  html, body { height: 100%; margin: 0; }
-  body {
-    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
-    background: var(--bg); color: var(--fg); overflow: hidden; -webkit-font-smoothing: antialiased;
-  }
-  button { font: inherit; color: inherit; }
-  h1, h2, h3, p { margin: 0; }
-  .app { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
-
-  /* 上方標題列 */
-  .top { display: flex; align-items: center; gap: 12px; padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--line); }
-  .logo { width: 32px; height: 32px; border-radius: 9px; background: var(--accent); display: grid; place-items: center; flex: none; }
-  .brand h1 { font-size: 17px; font-weight: 750; letter-spacing: .01em; }
-  .brand p { font-size: 12px; color: var(--fg-3); }
-  .pill { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 99px; font-weight: 650; font-size: 13px; background: var(--panel-2); color: var(--fg-2); }
-  .pill.ok { background: var(--accent-soft); color: var(--accent-ink); }
-  .pill.bad { background: var(--danger-soft); color: var(--danger); }
-  .pill i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
-
-  /* 主畫面 */
-  .main { display: flex; min-height: 0; }
-  .side { width: 300px; flex: none; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
-  .side-h { padding: 14px 14px 10px; display: flex; align-items: baseline; justify-content: space-between; }
-  .side-h h2 { font-size: 12px; font-weight: 750; letter-spacing: .06em; color: var(--fg-3); }
-  .count { font-size: 12.5px; color: var(--fg-2); font-variant-numeric: tabular-nums; }
-  .side .hint { padding: 0 14px 10px; font-size: 12.5px; color: var(--fg-3); }
-  .cards { padding: 0 14px 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 9px; overflow-y: auto; align-content: start; }
-  .card { position: relative; display: flex; flex-direction: column; text-align: left; border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); padding: 0 0 8px; cursor: pointer; overflow: hidden; }
-  .card:hover:not(:disabled) { border-color: var(--accent); box-shadow: 0 2px 8px rgba(0, 0, 0, .08); }
-  .card:disabled { cursor: default; }
-  .card:disabled .thumb { opacity: .4; }
-  .thumb { aspect-ratio: 13 / 9; background: var(--panel-2); display: grid; place-items: center; }
-  .thumb svg { width: 78%; height: auto; }
-  .card b { font-size: 13.5px; padding: 6px 9px 0; }
-  .card span { font-size: 11.5px; color: var(--fg-3); padding: 0 9px; font-variant-numeric: tabular-nums; }
-  .tag { font-style: normal; position: absolute; top: 6px; right: 6px; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: var(--fg); color: var(--panel); }
-
-  /* 平面圖 */
-  .stage { position: relative; flex: 1; min-width: 0; background: var(--stage); overflow: hidden; }
-  .plan { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); touch-action: none; }
-  .room {
-    position: absolute; background-color: var(--paper);
-    box-shadow: 0 0 0 5px var(--wall), var(--shadow);
-  }
-  .doorgap { position: absolute; background: var(--paper); height: 7px; }
-  .doorzone { position: absolute; border: 1.5px dashed rgba(28, 111, 98, .45); background: rgba(28, 111, 98, .06); pointer-events: none; }
-  .doorzone svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-  .doorzone em { position: absolute; left: 6px; top: 4px; font-style: normal; font-size: 11px; font-weight: 650; color: var(--accent-ink); }
-  .dim { position: absolute; font-size: 11.5px; font-weight: 650; color: var(--fg-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
-
-  .f {
-    position: absolute; border-radius: 5px; border: 1.5px solid rgba(0, 0, 0, .18);
-    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
-    color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); line-height: 1.2;
-    cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none;
-    transition: box-shadow .12s;
-  }
-  .f b { font-size: 13px; }
-  .f small { font-size: 10.5px; opacity: .92; font-variant-numeric: tabular-nums; }
-  .f.sel { box-shadow: 0 0 0 3px var(--select), 0 6px 16px rgba(0, 0, 0, .18); }
-  .f.drag { cursor: grabbing; }
-  .f .art { position: absolute; left: 50%; top: 50%; pointer-events: none; }
-  .f .art svg { display: block; width: 100%; height: 100%; }
-  .f .tx { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; }
-  .f .tx b, .f .tx small { color: #1d2422; text-shadow: none; background: rgba(255, 255, 255, .86); border-radius: 5px; padding: 0 6px; }
-  .f.bad { border-color: var(--danger); }
-  .f.bad::after {
-    content: ""; position: absolute; inset: 0; border-radius: 4px; pointer-events: none;
-    background: repeating-linear-gradient(135deg, rgba(196, 63, 46, .55) 0 8px, rgba(196, 63, 46, .3) 8px 16px);
-  }
-  .badge {
-    position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
-    background: var(--danger); color: #fff; text-shadow: none; font-size: 12px; font-weight: 700;
-    padding: 3px 9px; border-radius: 7px; white-space: nowrap; box-shadow: var(--shadow); pointer-events: none;
-  }
-  .badge::after { content: ""; position: absolute; top: 100%; left: 50%; margin-left: -5px; border: 5px solid transparent; border-top-color: var(--danger); }
-
-  /* 浮動工具列 */
-  .tools { position: absolute; top: 12px; left: 14px; z-index: 50; display: flex; align-items: center; gap: 3px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px; box-shadow: var(--shadow); }
-  .tools button { display: flex; flex-direction: column; align-items: center; gap: 2px; border: 0; background: transparent; border-radius: 8px; padding: 5px 11px; min-width: 56px; cursor: pointer; color: var(--fg-2); font-size: 11.5px; font-weight: 650; }
-  .tools button:hover:not(:disabled) { background: var(--panel-2); color: var(--fg); }
-  .tools button:disabled { opacity: .38; cursor: default; }
-  .tools .danger:not(:disabled) { color: var(--danger); }
-  .tools .sep { width: 1px; align-self: stretch; background: var(--line); margin: 2px 4px; }
-  .tools .tip { padding: 0 10px 0 4px; font-size: 12.5px; color: var(--fg-3); max-width: 220px; }
-
-  /* 右側資訊面板 */
-  .insp { position: absolute; right: 14px; top: 12px; z-index: 50; width: 250px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 14px; display: grid; gap: 12px; }
-  .insp[hidden] { display: none; }
-  .insp-h { display: flex; align-items: center; gap: 10px; }
-  .insp-h .sw { width: 30px; height: 30px; border-radius: 8px; flex: none; }
-  .insp-h h3 { font-size: 15.5px; }
-  .insp-h p { font-size: 12px; color: var(--fg-3); }
-  .rows { display: grid; gap: 6px; }
-  .row { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
-  .row span { color: var(--fg-2); }
-  .row b { font-variant-numeric: tabular-nums; font-weight: 650; text-align: right; }
-  .state { padding: 8px 10px; border-radius: 9px; font-size: 13px; font-weight: 650; background: var(--accent-soft); color: var(--accent-ink); }
-  .state.bad { background: var(--danger-soft); color: var(--danger); }
-  .btns { display: flex; gap: 6px; }
-  .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--line); background: var(--panel-2); border-radius: 8px; padding: 7px 10px; cursor: pointer; font-weight: 650; }
-  .btn:hover { border-color: var(--line-2); background: var(--line); }
-  .btn.danger { color: var(--danger); }
-
-  /* 下方狀態列 */
-  .status { display: flex; gap: 16px; align-items: center; padding: 6px 18px; background: var(--panel); border-top: 1px solid var(--line); font-size: 12px; color: var(--fg-3); white-space: nowrap; overflow: hidden; }
-  kbd { font: 600 11px ui-monospace, monospace; background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; color: var(--fg-2); }
-
-  @media (max-width: 760px) {
-    .main { flex-direction: column; }
-    .side { width: 100%; max-height: 38%; border-right: 0; border-bottom: 1px solid var(--line); }
-    .cards { grid-template-columns: repeat(4, 1fr); }
-    .card b { font-size: 12.5px; }
-    .tools .tip { display: none; }
-    .insp { top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; }
-    .status { display: none; }
-    .app { grid-template-rows: auto minmax(0, 1fr); }
-  }
+:root{color-scheme:light dark;
+--bg:light-dark(#eceeeb,#0e1615);--stage:light-dark(#e4e8e5,#111b1a);--panel:light-dark(#fff,#162120);--panel-2:light-dark(#f3f5f2,#1c2928);
+--line:light-dark(#dde2dd,#283836);--line-2:light-dark(#c9d0ca,#364946);--fg:light-dark(#17211f,#e7efed);--fg-2:light-dark(#52605c,#a2b2ae);--fg-3:light-dark(#84908c,#70827e);
+--accent:light-dark(#1c6f62,#58c5b3);--accent-fg:light-dark(#fff,#062621);--accent-soft:light-dark(#dcefe8,#1b3a35);--accent-ink:light-dark(#145247,#8fe0d1);
+--select:#ee8a1e;--danger:light-dark(#c43f2e,#f07a66);--danger-soft:light-dark(#fbe3df,#3b1f1a);
+--shadow:0 1px 2px rgba(20,35,30,.08),0 6px 20px rgba(20,35,30,.12);--r:10px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:14px/1.45 Figtree,-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+button,input{font:inherit;color:inherit}h1,h2,h3,p{margin:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto}
 </style>
 </head>
 <body>
 <div class="app">
-  <header class="top">
-    <div class="logo">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 4l9 6.5V20H3z"/><path d="M8 20v-6h8v6"/></svg>
-    </div>
-    <div class="brand">
-      <h1>放得下 FitIn</h1>
-      <p>搬進去之前，先在房間裡擺一次</p>
-    </div>
-    <div class="pill" id="pill"><i></i><span>還沒有放傢俱</span></div>
-  </header>
 
-  <div class="main">
-    <aside class="side">
-      <div class="side-h"><h2>我的傢俱</h2><span class="count" id="count"></span></div>
-      <p class="hint">點一下卡片，傢俱會出現在房間左上角。</p>
-      <div class="cards" id="cards"></div>
-    </aside>
-
-    <section class="stage" id="stage">
-      <div class="tools">
-        <button id="tRotate" disabled title="旋轉（R）">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>旋轉
-        </button>
-        <button id="tRemove" class="danger" disabled title="移除（Delete）">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></svg>移除
-        </button>
-        <span class="sep"></span>
-        <span class="tip" id="tip">先點一件傢俱，才能旋轉或移除</span>
-      </div>
-
-      <div class="plan" id="plan"></div>
-
-      <div class="insp" id="insp" hidden>
-        <div class="insp-h">
-          <div class="sw" id="iSw"></div>
-          <div><h3 id="iName"></h3><p>已放在房間裡</p></div>
-        </div>
-        <div class="rows">
-          <div class="row"><span>尺寸</span><b id="iSize"></b></div>
-          <div class="row"><span>離左牆</span><b id="iX"></b></div>
-          <div class="row"><span>離上牆</span><b id="iY"></b></div>
-        </div>
-        <div class="state" id="iState"></div>
-        <div class="btns">
-          <button class="btn" id="iRotate">旋轉</button>
-          <button class="btn danger" id="iRemove">移除</button>
-        </div>
-      </div>
-    </section>
+<style>
+.top{display:flex;align-items:center;gap:12px;padding:8px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+.logo{width:34px;height:34px;border-radius:9px;background:var(--accent);display:grid;place-items:center;flex:none;color:var(--accent-fg)}
+.brand{display:flex;flex-direction:column;flex:0 1 220px}
+.brand input{font-weight:700;font-size:16px;border:1px solid transparent;background:transparent;border-radius:6px;padding:1px 6px;margin:-1px -6px}
+.brand input:hover{border-color:var(--line)}.brand input:focus{outline:none;border-color:var(--accent);background:var(--panel-2)}
+.brand small{font-size:11.5px;color:var(--fg-3)}
+.modes{display:flex;gap:2px;background:var(--panel-2);padding:3px;border-radius:11px;margin:0 auto}
+.modes button{display:flex;align-items:center;gap:6px;border:0;background:transparent;padding:6px 14px;border-radius:8px;cursor:pointer;font-weight:650;color:var(--fg-2);min-height:34px}
+.modes button.on{background:var(--panel);color:var(--accent-ink);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.pill{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:99px;font-weight:650;font-size:13px;background:var(--panel-2);color:var(--fg-2);white-space:nowrap}
+.pill.ok{background:var(--accent-soft);color:var(--accent-ink)}.pill.bad{background:var(--danger-soft);color:var(--danger)}
+.pill i{width:8px;height:8px;border-radius:50%;background:currentColor}
+</style>
+<header class="top">
+  <div class="logo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 4l9 6.5V20H3z"/><path d="M8 20v-6h8v6"/></svg></div>
+  <div class="brand"><input id="planName" value="我的新宿舍" aria-label="方案名稱"><small>放得下 FitIn・搬家前先擺一次</small></div>
+  <div class="modes" role="tablist">
+    <button id="m2d" class="on">平面 2D</button>
+    <button id="m3d">立體 3D</button>
   </div>
+  <div class="pill" id="pill"><i></i><span>還沒有放傢俱</span></div>
+</header>
 
-  <footer class="status">
-    <span>點卡片：放進房間</span><span>拖曳：調整位置（每 10 cm 一格）</span>
-    <span><kbd>R</kbd> 旋轉</span><span><kbd>Delete</kbd> 移除</span><span><kbd>Esc</kbd> 取消選取</span>
-    <span style="margin-left:auto">臥室 300 × 350 cm・門在下方牆面，寬 90 cm</span>
-  </footer>
+<div class="main" style="display:flex;min-height:0">
+<style>
+.side{width:300px;flex:none;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.side-b{padding:12px 12px 0;display:flex;flex-direction:column;gap:10px;min-height:0;flex:1}
+.sh{display:flex;justify-content:space-between;align-items:baseline}
+.sh h2,.insp h4{font-size:11.5px;font-weight:750;letter-spacing:.05em;color:var(--fg-3)}
+.sh span{font-size:12.5px;color:var(--fg-2)}
+.search{display:flex;align-items:center;gap:6px;border:1px solid var(--line-2);border-radius:9px;padding:0 9px;color:var(--fg-3)}
+.search:focus-within{border-color:var(--accent)}
+.search input{border:0;outline:0;background:transparent;padding:8px 0;width:100%;font-size:16px;color:var(--fg)}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{border:1px solid var(--line);background:var(--panel-2);border-radius:99px;padding:4px 11px;cursor:pointer;font-size:12.5px;font-weight:650;color:var(--fg-2)}
+.chip.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;overflow-y:auto;margin:0 -12px;padding:2px 12px 14px;align-content:start;flex:1}
+.card{position:relative;display:flex;flex-direction:column;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:var(--r);padding:0 0 8px;cursor:pointer;overflow:hidden}
+.card:hover{border-color:var(--accent);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.thumb{aspect-ratio:13/9;background:var(--panel-2);display:grid;place-items:center}.thumb svg{width:80%}
+.card b{font-size:13px;padding:6px 9px 0}.card span{font-size:11.5px;color:var(--fg-3);padding:0 9px}
+.card em{position:absolute;top:6px;right:6px;font-style:normal;font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;background:var(--fg);color:var(--panel)}
+.sample{font-size:11.5px;color:var(--fg-3);padding:0 0 10px}
+</style>
+<aside class="side">
+  <div class="side-b">
+    <div class="sh"><h2>傢俱目錄</h2><span id="count">已放 0 件</span></div>
+    <label class="search"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" placeholder="搜尋傢俱" aria-label="搜尋傢俱"></label>
+    <div class="chips" id="chips"></div>
+    <div class="cards" id="cards"></div>
+    <p class="sample">傢俱尺寸、高度與房間大小為範例資料；牆高 240 cm</p>
+  </div>
+</aside>
+
+<style>
+.stage{position:relative;flex:1;min-width:0;background:var(--stage);overflow:hidden}
+#view{position:absolute;inset:0;touch-action:none}#view canvas{display:block;width:100%;height:100%}
+.loading{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:var(--fg-2);gap:4px}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lbl{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;text-align:center;line-height:1.15;white-space:nowrap}
+.lbl b{font-size:12.5px;color:#1d2422;background:rgba(255,255,255,.82);padding:1px 6px;border-radius:5px}
+.lbl small{font-size:10.5px;color:#43504c;background:rgba(255,255,255,.7);padding:0 5px;border-radius:4px;margin-top:2px;font-variant-numeric:tabular-nums}
+.lbl .bdg{background:var(--danger);color:#fff;font-size:12px;font-weight:700;padding:3px 9px;border-radius:7px;margin-bottom:4px;box-shadow:var(--shadow)}
+.m3 .lbl small{display:none}.m3 .lbl{transform:translate(-50%,-100%)}
+.dim{position:absolute;transform:translate(-50%,-50%);font-size:11.5px;font-weight:700;color:var(--fg-2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.dim.v{transform:translate(-50%,-50%) rotate(-90deg)}.dim.door{color:var(--accent-ink)}
+.m3 .dim{display:none}
+.tools{position:absolute;top:12px;left:14px;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:4px;box-shadow:var(--shadow);max-width:calc(100% - 28px)}
+.tools button{display:flex;flex-direction:column;align-items:center;gap:1px;border:0;background:transparent;border-radius:8px;padding:5px 10px;min-width:52px;min-height:44px;cursor:pointer;color:var(--fg-2);font-size:11.5px;font-weight:650}
+.tools button:hover:not(:disabled){background:var(--panel-2);color:var(--fg)}
+.tools button:disabled{opacity:.36;cursor:default}.tools .dg:not(:disabled){color:var(--danger)}
+.tools hr{width:1px;align-self:stretch;border:0;background:var(--line);margin:3px 4px}
+.tip{padding:0 10px 0 4px;font-size:12.5px;color:var(--fg-3)}
+.hud{position:absolute;right:14px;bottom:14px;z-index:5;display:flex;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:3px;box-shadow:var(--shadow)}
+.hud button{border:0;background:transparent;border-radius:8px;padding:6px 11px;min-height:36px;cursor:pointer;font-weight:650;color:var(--fg-2)}
+.hud button:hover{background:var(--panel-2);color:var(--fg)}
+.hint3{position:absolute;left:14px;bottom:14px;z-index:5;font-size:12px;color:var(--fg-2);background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:5px 12px;box-shadow:var(--shadow)}
+</style>
+<style>
+.insp{position:absolute;right:14px;top:12px;z-index:6;width:268px;max-height:calc(100% - 80px);overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:14px;display:grid;gap:12px}
+.ih{display:flex;align-items:center;gap:10px}.ih .sw{width:32px;height:32px;border-radius:8px;flex:none}
+.ih h3{font-size:15.5px}.ih p{font-size:12px;color:var(--fg-3)}
+.rows{display:grid;gap:6px}.row{display:flex;justify-content:space-between;gap:10px;font-size:13px}
+.row span{color:var(--fg-2)}.row b{font-variant-numeric:tabular-nums;font-weight:650}
+.state{padding:8px 10px;border-radius:9px;font-size:13px;font-weight:650;background:var(--accent-soft);color:var(--accent-ink)}
+.state.bad{background:var(--danger-soft);color:var(--danger)}
+.btns{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);background:var(--panel-2);border-radius:8px;padding:8px 6px;min-height:40px;cursor:pointer;font-weight:650}
+.btn:hover{border-color:var(--line-2)}.btn.dg{color:var(--danger)}
+.plist{display:grid;gap:2px}
+.pi{display:flex;align-items:center;gap:8px;border:0;background:none;padding:6px 6px;border-radius:8px;cursor:pointer;text-align:left;width:100%}
+.pi:hover{background:var(--panel-2)}.pi i{width:9px;height:9px;border-radius:50%;flex:none}
+.pi span{flex:1;font-weight:600}.pi small{font-size:12px;color:var(--fg-3)}.pi small.bad{color:var(--danger);font-weight:650}
+.empty{font-size:13px;color:var(--fg-3)}
+@media (max-width:760px){
+ .main{flex-direction:column}.side{width:100%;max-height:36%;border-right:0;border-bottom:1px solid var(--line)}
+ .cards{grid-template-columns:repeat(3,1fr)}.chips,.sample{display:none}
+ .brand small,.tip,.hint3{display:none}.modes button{padding:6px 10px}
+ .insp{top:auto;bottom:62px;left:12px;right:12px;width:auto;max-height:45%}.insp.none{display:none}
+ .status{display:none}.app{grid-template-rows:auto minmax(0,1fr)}
+}
+</style>
+<section class="stage" id="stage">
+  <div id="view"><div class="loading" id="loading"><b>正在載入 3D 引擎…</b><span id="lprog">房間馬上就好</span></div></div>
+  <div id="labels"></div>
+  <div class="tools">
+    <button id="tUndo" disabled title="復原（Ctrl/⌘+Z）"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>復原</button>
+    <hr>
+    <button id="tRot" disabled title="旋轉（R）"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>旋轉</button>
+    <button id="tDup" disabled title="複製（D）"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>複製</button>
+    <button id="tDel" class="dg" disabled title="移除（Delete）"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></svg>移除</button>
+    <hr>
+    <span class="tip" id="tip">點一件傢俱來選取</span>
+  </div>
+  <aside class="insp" id="insp"></aside>
+  <div class="hint3" id="hint3" hidden>拖曳空白處旋轉視角・滾輪縮放・靠鏡頭的牆會自動降低</div>
+  <div class="hud" id="hud" hidden><button id="vReset">斜角視角</button><button id="vTop">俯視</button></div>
+</section>
 </div>
 
+<style>
+.status{display:flex;gap:16px;align-items:center;padding:6px 16px;background:var(--panel);border-top:1px solid var(--line);font-size:12px;color:var(--fg-3);white-space:nowrap;overflow:hidden}
+kbd{font:600 11px ui-monospace,monospace;background:var(--panel-2);border:1px solid var(--line);border-radius:4px;padding:0 5px;color:var(--fg-2)}
+</style>
+<footer class="status">
+  <span>點卡片：放進房間</span><span>拖曳：移動（每 10 cm 一格）</span>
+  <span><kbd>R</kbd> 旋轉</span><span><kbd>D</kbd> 複製</span><span><kbd>Delete</kbd> 移除</span><span><kbd>⌘/Ctrl Z</kbd> 復原</span>
+  <span style="margin-left:auto">臥室 300 × 350 cm・門在下方牆面左側，寬 90 cm・窗在上方牆面，寬 120 cm</span>
+</footer>
+<span id="probe" style="position:absolute;width:0;height:0;background:var(--stage)"></span>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
-  // ===== 範例資料（單位：cm）=====
-  const ROOM = { w: 300, d: 350 };
-  const DOOR = { x: 0, w: 90 };                       // 下方牆面，從左邊算起
-  const DOOR_ZONE = { x: DOOR.x, y: ROOM.d - 90, w: DOOR.w, d: 90 };  // 開門需要的空間
-  const ITEMS = [
-    { id: "desk",     name: "書桌",   w: 120, d: 60,  color: "#c58b52", kind: "desk" },
-    { id: "bed",      name: "單人床", w: 100, d: 200, color: "#5d86ad", kind: "bed" },
-    { id: "wardrobe", name: "衣櫃",   w: 90,  d: 60,  color: "#7f9461", kind: "wardrobe" },
-    { id: "shelf",    name: "書櫃",   w: 80,  d: 30,  color: "#9c6f7d", kind: "shelf" }
-  ];
-  const SNAP = 10, MARGIN = 70;
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-  const $ = id => document.getElementById(id);
-  const stage = $("stage"), plan = $("plan");
-  const placed = new Map();   // id -> { it, x, y, w, d, el }
-  let selected = null, scale = 1, zTop = 10;
+// ===== 範例資料（cm）=====
+const ROOM = { w: 300, d: 350 }, WALL_H = 240, LOW_H = 22, MARGIN = 70, SNAP = 10;
+const DOOR = { x: 0, w: 90 };
+const WIN = { x: 90, w: 120, sill: 90, h: 120 };
+const ZONE = { x: 0, y: ROOM.d - 90, w: 90, d: 90 };
+const CATALOG = [
+  { id: "bed", name: "單人床", cat: "睡眠", w: 100, d: 200, h: 45, color: "#8ea3b5" },
+  { id: "desk", name: "書桌", cat: "讀書", w: 120, d: 60, h: 75, color: "#c4a27c" },
+  { id: "shelf", name: "書櫃", cat: "收納", w: 80, d: 30, h: 180, color: "#b9a69c" },
+  { id: "wardrobe", name: "衣櫃", cat: "收納", w: 90, d: 60, h: 200, color: "#a9b39a" },
+  { id: "sofa", name: "雙人沙發", cat: "客廳", w: 160, d: 85, h: 80, color: "#a59cb3" },
+  { id: "piano", name: "直立式鋼琴", cat: "客廳", w: 150, d: 60, h: 120, color: "#45464b" },
+  { id: "stand", name: "站著的人", cat: "人物", w: 50, d: 30, h: 170, color: "#e7e3da", person: true },
+  { id: "sit", name: "坐著的人", cat: "人物", w: 50, d: 55, h: 130, color: "#e7e3da", person: true }
+];
+const PEOPLE = ["#ece8df", "#c9d5d1", "#dcc8b2", "#bcc6d8", "#d8b9b4"];
+const DEF = Object.fromEntries(CATALOG.map(c => [c.id, c]));
+const CATS = ["全部", "睡眠", "讀書", "收納", "客廳", "人物"];
 
-  // ===== 傢俱縮圖 =====
-  function thumb(kind, c) {
-    const s = {
-      desk: `<rect x="20" y="14" width="60" height="28" rx="3" fill="${c}"/><circle cx="50" cy="54" r="8" fill="${c}" opacity=".45"/>`,
-      bed: `<rect x="31" y="6" width="38" height="58" rx="4" fill="${c}"/><rect x="35" y="10" width="30" height="11" rx="3" fill="#fff" opacity=".7"/>`,
-      wardrobe: `<rect x="26" y="19" width="48" height="32" rx="2" fill="${c}"/><line x1="50" y1="22" x2="50" y2="48" stroke="#fff" stroke-width="2" opacity=".7"/>`,
-      shelf: `<rect x="20" y="27" width="60" height="18" rx="2" fill="${c}"/><g stroke="#fff" stroke-width="2" opacity=".7"><line x1="35" y1="29" x2="35" y2="43"/><line x1="50" y1="29" x2="50" y2="43"/><line x1="65" y1="29" x2="65" y2="43"/></g>`
-    }[kind];
-    return `<svg viewBox="0 0 100 70">${s}</svg>`;
-  }
+let items = [], uidN = 1, selected = null, mode = "2d", cat = "全部", hist = [];
 
-  // ===== 狀態判斷 =====
-  function check(p) {
-    const over = Math.max(-p.x, -p.y, p.x + p.w - ROOM.w, p.y + p.d - ROOM.d);
-    if (over > 0) return { bad: true, badge: "放不下", text: `放不下：超出牆面 ${over} cm` };
-    const z = DOOR_ZONE;
-    const hit = p.x < z.x + z.w && p.x + p.w > z.x && p.y < z.y + z.d && p.y + p.d > z.y;
-    if (hit) return { bad: true, badge: `放不下：${p.it.name}擋住門`, text: `放不下：${p.it.name}擋住門` };
-    return { bad: false, text: "放得下" };
-  }
+const fp = it => { const c = DEF[it.id]; return it.rot % 2 ? { w: c.d, d: c.w } : { w: c.w, d: c.d }; };
+function check(it) {
+  if (DEF[it.id].person) return { bad: false, text: "人物：比例參考，不檢查擺放", person: true };
+  const f = fp(it), n = DEF[it.id].name;
+  const over = Math.max(-it.x, -it.y, it.x + f.w - ROOM.w, it.y + f.d - ROOM.d);
+  if (over > 0) return { bad: true, badge: "放不下", text: `放不下：超出牆面 ${over} cm` };
+  const z = ZONE;
+  if (it.x < z.x + z.w && it.x + f.w > z.x && it.y < z.y + z.d && it.y + f.d > z.y)
+    return { bad: true, badge: `放不下：${n}擋住門`, text: `放不下：${n}擋住門` };
+  return { bad: false, text: "放得下" };
+}
 
-  // ===== 繪製 =====
-  function buildPlan() {
-    plan.innerHTML = "";
-    const W = (ROOM.w + MARGIN * 2) * scale, H = (ROOM.d + MARGIN * 2) * scale;
-    plan.style.width = W + "px"; plan.style.height = H + "px";
-    const o = MARGIN * scale;
+// ===== 目錄 =====
+const thumbs = {
+  bed: c => `<rect x="31" y="6" width="38" height="58" rx="4" fill="${c}"/><rect x="35" y="10" width="30" height="11" rx="3" fill="#fff" opacity=".75"/>`,
+  desk: c => `<rect x="20" y="14" width="60" height="28" rx="3" fill="${c}"/><circle cx="50" cy="54" r="8" fill="${c}" opacity=".45"/>`,
+  shelf: c => `<rect x="20" y="27" width="60" height="18" rx="2" fill="${c}"/><g stroke="#fff" stroke-width="2" opacity=".7"><path d="M35 29v14M50 29v14M65 29v14"/></g>`,
+  wardrobe: c => `<rect x="26" y="19" width="48" height="32" rx="2" fill="${c}"/><path d="M50 22v26" stroke="#fff" stroke-width="2" opacity=".7"/>`,
+  sofa: c => `<rect x="14" y="20" width="72" height="32" rx="6" fill="${c}"/><rect x="22" y="20" width="56" height="9" rx="3" fill="#fff" opacity=".35"/>`,
+  stand: c => `<ellipse cx="50" cy="35" rx="22" ry="11" fill="#c9d5d1"/><circle cx="50" cy="35" r="9" fill="#9aa6a2"/>`,
+  sit: c => `<rect x="34" y="16" width="32" height="34" rx="4" fill="#d8d2c6"/><ellipse cx="50" cy="26" rx="20" ry="9" fill="#dcc8b2"/><circle cx="50" cy="26" r="8" fill="#a8948a"/><rect x="38" y="36" width="9" height="22" rx="4" fill="#dcc8b2"/><rect x="53" y="36" width="9" height="22" rx="4" fill="#dcc8b2"/>`,
+  piano: c => `<rect x="18" y="22" width="64" height="18" rx="2" fill="${c}"/><rect x="21" y="40" width="58" height="9" fill="#f3f1ea"/><g stroke="${c}" stroke-width="1.2"><path d="M28 40v9M35 40v9M42 40v9M49 40v9M56 40v9M63 40v9M70 40v9"/></g>`
+};
+function renderChips() {
+  $("chips").innerHTML = CATS.map(c => `<button class="chip${c === cat ? " on" : ""}" data-c="${c}">${c}</button>`).join("");
+}
+function renderCards() {
+  const q = $("q").value.trim();
+  const list = CATALOG.filter(c => (cat === "全部" || c.cat === cat) && (!q || c.name.includes(q)));
+  $("cards").innerHTML = list.length ? list.map(c => {
+    const n = items.filter(i => i.id === c.id).length;
+    return `<button class="card" data-id="${c.id}"><div class="thumb"><svg viewBox="0 0 100 70">${thumbs[c.id](c.color)}</svg></div><b>${c.name}</b><span>${c.w} × ${c.d} cm・高 ${c.h}</span>${n ? `<em>已放 ${n}</em>` : ""}</button>`;
+  }).join("") : `<p class="empty">找不到這件傢俱</p>`;
+  $("count").textContent = `已放 ${items.length} 件`;
+}
+$("chips").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return; cat = b.dataset.c; renderChips(); renderCards(); });
+$("q").addEventListener("input", renderCards);
+$("cards").addEventListener("click", e => { const b = e.target.closest(".card"); if (b) add(b.dataset.id); });
+renderChips(); renderCards();
 
-    const room = document.createElement("div");
-    room.className = "room";
-    Object.assign(room.style, { left: o + "px", top: o + "px", width: ROOM.w * scale + "px", height: ROOM.d * scale + "px" });
-    const g1 = 10 * scale, g2 = 50 * scale;
-    room.style.backgroundImage =
-      "linear-gradient(to right, var(--grid2) 1px, transparent 1px), linear-gradient(to bottom, var(--grid2) 1px, transparent 1px)," +
-      "linear-gradient(to right, var(--grid) 1px, transparent 1px), linear-gradient(to bottom, var(--grid) 1px, transparent 1px)";
-    room.style.backgroundSize = `${g2}px ${g2}px, ${g2}px ${g2}px, ${g1}px ${g1}px, ${g1}px ${g1}px`;
-    plan.appendChild(room);
+// ===== 3D 場景 =====
+const walls = [], gridMats = [];
+let winMat, floorMesh, groundMesh, T, renderer, scene, cam2, cam3, controls, furnRoot, floorMat, wallMat, groundMat;
+const groups = new Map(), labels = new Map();
+const host = $("view"), labelBox = $("labels");
 
-    const gap = document.createElement("div");
-    gap.className = "doorgap";
-    Object.assign(gap.style, { left: o + DOOR.x * scale + "px", top: o + ROOM.d * scale - 1 + "px", width: DOOR.w * scale + "px" });
-    plan.appendChild(gap);
+function mat(c) { return new T.MeshStandardMaterial({ color: c, roughness: .92, metalness: 0 }); }
+let edgeMat;
+function edges(m, op) { const l = new T.LineSegments(new T.EdgesGeometry(m.geometry, 25), op ? new T.LineBasicMaterial({ color: 0x2c3532, transparent: true, opacity: op }) : edgeMat); m.add(l); return m; }
+function box(g, w, h, d, x, y, z, c, noEdge) {
+  const m = new T.Mesh(new T.BoxGeometry(w, h, d), mat(c));
+  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; g.add(m);
+  if (!noEdge) edges(m); return m;
+}
+function cyl(g, r1, r2, h, x, y, z, c, sx = 1, sz = 1) {
+  const m = new T.Mesh(new T.CylinderGeometry(r1, r2, h, 18), mat(c));
+  m.position.set(x, y, z); m.scale.set(sx, 1, sz); m.castShadow = true; g.add(m); return m;
+}
+function ball(g, r, x, y, z, c) { const m = new T.Mesh(new T.SphereGeometry(r, 20, 14), mat(c)); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; }
+const shade = (hex, k) => { const c = new T.Color(hex); c.offsetHSL(0, 0, k); return c; };
 
-    const zone = document.createElement("div");
-    zone.className = "doorzone";
-    const zw = DOOR_ZONE.w * scale, zh = DOOR_ZONE.d * scale;
-    Object.assign(zone.style, { left: o + DOOR_ZONE.x * scale + "px", top: o + DOOR_ZONE.y * scale + "px", width: zw + "px", height: zh + "px" });
-    zone.innerHTML = `<em>門</em><svg viewBox="0 0 ${zw} ${zh}"><path d="M0 ${zh} L0 0 A ${zw} ${zh} 0 0 1 ${zw} ${zh}" fill="none" stroke="rgba(28,111,98,.55)" stroke-width="1.5"/></svg>`;
-    plan.appendChild(zone);
-
-    const top = document.createElement("div");
-    top.className = "dim"; top.textContent = `${ROOM.w} cm`;
-    Object.assign(top.style, { left: o + ROOM.w * scale / 2 + "px", top: o - 30 + "px", transform: "translateX(-50%)" });
-    plan.appendChild(top);
-    const side = document.createElement("div");
-    side.className = "dim"; side.textContent = `${ROOM.d} cm`;
-    Object.assign(side.style, { left: o - 30 + "px", top: o + ROOM.d * scale / 2 + "px", transform: "translate(-50%, -50%) rotate(-90deg)" });
-    plan.appendChild(side);
-
-    placed.forEach(p => plan.appendChild(p.el));
-  }
-
-  function draw(p) {
-    const o = MARGIN * scale;
-    Object.assign(p.el.style, {
-      left: o + p.x * scale + "px", top: o + p.y * scale + "px",
-      width: p.w * scale + "px", height: p.d * scale + "px"
-    });
-    Object.assign(p.art.style, {
-      width: p.it.w * scale + "px", height: p.it.d * scale + "px",
-      transform: `translate(-50%, -50%) rotate(${p.rot * 90}deg)`
-    });
-    p.el.querySelector(".tx small").textContent = `${p.w}×${p.d}`;
-    const st = check(p);
-    p.el.classList.toggle("bad", st.bad);
-    p.el.classList.toggle("sel", selected === p.it.id);
-    let b = p.el.querySelector(".badge");
-    if (st.bad) {
-      if (!b) { b = document.createElement("div"); b.className = "badge"; p.el.appendChild(b); }
-      b.textContent = st.badge;
-    } else if (b) b.remove();
-  }
-
-  function renderCards() {
-    const box = $("cards");
-    box.innerHTML = "";
-    ITEMS.forEach(it => {
-      const on = placed.has(it.id);
-      const c = document.createElement("button");
-      c.className = "card"; c.disabled = on;
-      c.innerHTML = `<div class="thumb">${thumb(it.kind, it.color)}</div><b>${it.name}</b><span>${it.w} × ${it.d} cm</span>` + (on ? `<i class="tag">已放入</i>` : "");
-      c.addEventListener("click", () => place(it));
-      box.appendChild(c);
-    });
-    $("count").textContent = `已放 ${placed.size} / ${ITEMS.length}`;
-  }
-
-  function renderUI() {
-    placed.forEach(draw);
-    const p = selected && placed.get(selected);
-    $("tRotate").disabled = $("tRemove").disabled = !p;
-    $("tip").textContent = p ? `已選取：${p.it.name}` : "先點一件傢俱，才能旋轉或移除";
-    $("insp").hidden = !p;
-    if (p) {
-      const st = check(p);
-      $("iSw").style.background = p.it.color;
-      $("iName").textContent = p.it.name;
-      $("iSize").textContent = `${p.w} × ${p.d} cm`;
-      $("iX").textContent = `${p.x} cm`;
-      $("iY").textContent = `${p.y} cm`;
-      $("iState").textContent = st.text;
-      $("iState").className = "state" + (st.bad ? " bad" : "");
+const builders = {
+  bed(g, W, D, c) {
+    const wood = "#8b6b4f";
+    box(g, W, 26, D, 0, 13, 0, wood);
+    box(g, W - 6, 18, D - 6, 0, 35, 0, "#f3f0e8");
+    box(g, W - 2, 5, D * .58, 0, 45.5, D * .2, c.color);
+    box(g, W * .62, 9, 24, 0, 48, -D / 2 + 20, "#ffffff");
+    box(g, W, 72, 6, 0, 36, -D / 2 + 3, wood);
+  },
+  desk(g, W, D, c) {
+    box(g, W, 4, D, 0, 73, 0, c.color);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, 4, 71, 4, sx * (W / 2 - 4), 35.5, sz * (D / 2 - 4), "#4d4640");
+    box(g, 40, 22, 24, W / 4, 62, -D / 2 + 13, shade(c.color, -.12));
+  },
+  shelf(g, W, D, c) {
+    const H = c.h;
+    for (const s of [-1, 1]) box(g, 3, H, D, s * (W / 2 - 1.5), H / 2, 0, c.color);
+    box(g, W, H, 2, 0, H / 2, -D / 2 + 1, shade(c.color, -.1));
+    const n = 5, step = (H - 3) / (n - 1);
+    const bk = ["#d8c08f", "#8fa4bd", "#c4958c", "#9fb196", "#ece6d8"];
+    for (let i = 0; i < n; i++) {
+      const y = 1.5 + i * step; box(g, W - 6, 3, D - 2, 0, y, 0, c.color);
+      if (i < n - 1) { let x = -W / 2 + 6; for (let k = 0; k < 6 && x < W / 2 - 12; k++) { const bw = 5 + ((i * 7 + k * 3) % 5); const bh = step * .55 + ((i + k) % 3) * 4; box(g, bw, bh, D * .7, x + bw / 2, y + 1.5 + bh / 2, 0, bk[(i + k) % 5], true); x += bw + 1.5; } }
     }
-    const bad = [...placed.values()].filter(q => check(q).bad).length;
-    const pill = $("pill");
-    if (!placed.size) { pill.className = "pill"; pill.lastChild.textContent = "還沒有放傢俱"; }
-    else if (bad) { pill.className = "pill bad"; pill.lastChild.textContent = `${bad} 件放不下`; }
-    else { pill.className = "pill ok"; pill.lastChild.textContent = "全部放得下"; }
+  },
+  wardrobe(g, W, D, c) {
+    const H = c.h;
+    box(g, W, H, D, 0, H / 2, 0, c.color);
+    box(g, 1, H - 12, 1, 0, H / 2, D / 2 + .4, shade(c.color, -.2));
+    for (const s of [-1, 1]) box(g, 2, 22, 2, s * 5, H * .55, D / 2 + 1.2, "#e9e4d6");
+  },
+  sofa(g, W, D, c) {
+    box(g, W, 40, D, 0, 20, 0, c.color);
+    box(g, W, 42, 20, 0, 61, -D / 2 + 10, c.color);
+    for (const s of [-1, 1]) box(g, 18, 22, D, s * (W / 2 - 9), 51, 0, shade(c.color, -.05));
+    const cw = (W - 40) / 2;
+    for (const s of [-1, 1]) box(g, cw - 2, 9, D - 24, s * (cw / 2), 44.5, 9, shade(c.color, .08));
+  },
+  stand(g, W, D, c, it) {
+    const col = PEOPLE[it.uid % PEOPLE.length];
+    for (const s of [-1, 1]) cyl(g, 5.5, 4.5, 82, s * 7.5, 41, 0, col);
+    cyl(g, 15, 12, 62, 0, 113, 0, col, 1, .62);
+    for (const s of [-1, 1]) { const a = cyl(g, 3.8, 3.2, 58, s * 16.5, 112, 0, col); a.rotation.z = s * .06; }
+    cyl(g, 4.5, 4.5, 8, 0, 148, 0, col);
+    ball(g, 10.5, 0, 160, 0, col);
+  },
+  sit(g, W, D, c, it) {
+    const col = PEOPLE[it.uid % PEOPLE.length], ch = "#d8d2c6";
+    box(g, 44, 5, 44, 0, 44, -4, ch);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(g, 3, 42, 3, sx * 19, 21, -4 + sz * 19, "#8c8479");
+    box(g, 44, 42, 4, 0, 67, -D / 2 + 4, ch);
+    for (const s of [-1, 1]) {
+      const th = cyl(g, 6, 5.5, 40, s * 8, 53, 6, col); th.rotation.x = Math.PI / 2;
+      cyl(g, 5, 4.5, 46, s * 8, 25, 24, col);
+    }
+    cyl(g, 15, 12, 56, 0, 81, -6, col, 1, .62);
+    for (const s of [-1, 1]) { const a = cyl(g, 3.6, 3.2, 44, s * 18, 80, 2, col); a.rotation.x = -.5; }
+    cyl(g, 4.5, 4.5, 8, 0, 113, -6, col);
+    ball(g, 10.5, 0, 124, -6, col);
+  },
+  piano(g, W, D, c) {
+    const H = c.h, bd = D * .55;
+    box(g, W, H, bd, 0, H / 2, -D / 2 + bd / 2, c.color);
+    box(g, W, 6, D - bd, 0, 72, D / 2 - (D - bd) / 2, c.color);
+    box(g, W - 14, 2, (D - bd) * .7, 0, 76, D / 2 - (D - bd) * .4, "#f7f5ee");
+    for (const s of [-1, 1]) box(g, 6, 69, 6, s * (W / 2 - 5), 34.5, D / 2 - 5, c.color);
   }
+};
 
-  // ===== 俯視插畫（viewBox 單位 = cm）=====
-  function art(it) {
-    const W = it.w, D = it.d;
-    const k = {
-      bed: `<rect x="0" y="0" width="${W}" height="${D}" rx="4" fill="#8b6b4f"/>
-        <rect x="4" y="4" width="${W - 8}" height="${D - 8}" rx="5" fill="#f4f1ea"/>
-        <rect x="14" y="10" width="${W - 28}" height="30" rx="9" fill="#ffffff" stroke="#ddd6c8" stroke-width="1.5"/>
-        <path d="M${W / 2} 14 v22" stroke="#e6e0d3" stroke-width="1.5"/>
-        <rect x="2" y="${D * .38}" width="${W - 4}" height="${D * .62 - 2}" rx="5" fill="#5d86ad"/>
-        <rect x="2" y="${D * .38}" width="${W - 4}" height="16" rx="5" fill="#86a7c7"/>
-        <path d="M14 ${D * .62} q${W * .35} 10 ${W - 28} 0" stroke="#4d749a" stroke-width="2" fill="none"/>
-        <path d="M14 ${D * .8} q${W * .35} 8 ${W - 28} 0" stroke="#4d749a" stroke-width="2" fill="none"/>`,
-      desk: `<rect x="0" y="0" width="${W}" height="${D}" rx="3" fill="#c9955f"/>
-        <g stroke="#b5814c" stroke-width="1.2"><path d="M0 15 H${W}"/><path d="M0 31 H${W}"/><path d="M0 46 H${W}"/></g>
-        <rect x="${W / 2 - 22}" y="8" width="44" height="28" rx="2" fill="#3c4046"/>
-        <rect x="${W / 2 - 19}" y="11" width="38" height="22" rx="1" fill="#7fa6c9"/>
-        <rect x="${W / 2 - 18}" y="40" width="36" height="12" rx="2" fill="#e3e5e8"/>
-        <circle cx="14" cy="14" r="8" fill="#6b8f5e"/><circle cx="14" cy="14" r="4" fill="#87ab76"/>
-        <rect x="${W - 32}" y="30" width="22" height="18" rx="1" fill="#fbfaf6" transform="rotate(-8 ${W - 21} 39)"/>
-        <circle cx="${W - 16}" cy="14" r="6" fill="#f0c75e"/>`,
-      wardrobe: `<rect x="0" y="0" width="${W}" height="${D}" rx="2" fill="#7f9461"/>
-        <rect x="4" y="4" width="${W - 8}" height="${D - 12}" rx="1" fill="#8ea36f"/>
-        <rect x="0" y="${D - 8}" width="${W}" height="8" fill="#6a7d50"/>
-        <path d="M${W / 2} ${D - 8} V${D}" stroke="#4f5f3a" stroke-width="2"/>
-        <rect x="${W / 2 - 7}" y="${D - 6}" width="4" height="4" fill="#e9e4d6"/><rect x="${W / 2 + 3}" y="${D - 6}" width="4" height="4" fill="#e9e4d6"/>
-        <g stroke="#a8bb8a" stroke-width="1.5"><path d="M10 ${D / 2 - 6} H${W - 10}"/></g>`,
-      shelf: `<rect x="0" y="0" width="${W}" height="${D}" rx="2" fill="#9c6f7d"/>
-        <rect x="3" y="3" width="${W - 6}" height="${D - 6}" fill="#7f5865"/>
-        ${[["#d9a441", 4], ["#4f7cac", 6], ["#b5544a", 5], ["#6b8f5e", 7], ["#e6ddc9", 4], ["#d9a441", 6], ["#4f7cac", 5], ["#b5544a", 4], ["#6b8f5e", 6], ["#e6ddc9", 5], ["#b5544a", 6]]
-          .reduce((a, [c, w]) => { if (a.x + w <= W - 4) a.s += `<rect x="${a.x}" y="6" width="${w}" height="${D - 10}" fill="${c}"/>`; a.x += w + 1; return a; }, { x: 5, s: "" }).s}`
-    }[it.kind];
-    return `<svg viewBox="0 0 ${W} ${D}" preserveAspectRatio="none">${k}</svg>`;
+function makeGroup(it) {
+  const c = DEF[it.id], g = new T.Group();
+  builders[it.id](g, c.w, c.d, c, it);
+  const meshes = [];
+  g.traverse(o => { if (o.isMesh) meshes.push(o); });
+  const pad = new T.Mesh(new T.PlaneGeometry(c.w + 10, c.d + 10), new T.MeshBasicMaterial({ color: 0xee8a1e, transparent: true, opacity: .3, depthWrite: false }));
+  pad.rotation.x = -Math.PI / 2; pad.position.y = .4; pad.visible = false; g.add(pad);
+  const edge = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(c.w + 6, c.h + 4, c.d + 6)), new T.LineBasicMaterial({ color: 0xee8a1e }));
+  edge.position.y = (c.h + 4) / 2; edge.visible = false; g.add(edge);
+  meshes.forEach(m => m.castShadow = mode === "3d");
+  g.userData = { uid: it.uid, meshes, pad, edge };
+  furnRoot.add(g); groups.set(it.uid, g);
+  const l = document.createElement("div"); l.className = "lbl"; labelBox.appendChild(l); labels.set(it.uid, l);
+}
+
+function sync(it) {
+  const g = groups.get(it.uid), f = fp(it), st = check(it), sel = selected === it.uid;
+  g.position.set(it.x + f.w / 2, 0, it.y + f.d / 2);
+  g.rotation.y = -it.rot * Math.PI / 2;
+  for (const m of g.userData.meshes) { m.material.emissive.set(st.bad ? 0xff1e0a : 0x000000); m.material.emissiveIntensity = st.bad ? .7 : 0; }
+  g.userData.pad.visible = sel || st.bad;
+  g.userData.pad.material.color.set(st.bad ? 0xc43f2e : 0xee8a1e);
+  g.userData.edge.visible = sel;
+  const c = DEF[it.id];
+  if (c.person) { labels.get(it.uid).innerHTML = `<b>${esc(c.name)}</b><small>${c.h} cm</small>`; return; }
+  labels.get(it.uid).innerHTML = (st.bad ? `<span class="bdg">${esc(st.badge)}</span>` : "") + `<b>${esc(c.name)}</b><small>${f.w}×${f.d}</small>`;
+}
+
+function rebuild() {
+  if (!T) return;
+  for (const g of groups.values()) furnRoot.remove(g);
+  groups.clear(); labels.forEach(l => l.remove()); labels.clear();
+  items.forEach(it => { makeGroup(it); sync(it); });
+}
+
+// ===== 介面狀態 =====
+function ui() {
+  if (T) items.forEach(sync);
+  const it = items.find(i => i.uid === selected);
+  for (const b of ["tRot", "tDup", "tDel"]) $(b).disabled = !it;
+  $("tUndo").disabled = !hist.length;
+  $("tip").textContent = it ? `已選取：${DEF[it.id].name}` : "點一件傢俱來選取";
+  const insp = $("insp");
+  if (it) {
+    const c = DEF[it.id], f = fp(it), st = check(it);
+    insp.className = "insp";
+    insp.innerHTML = `<div class="ih"><div class="sw" style="background:${c.color}"></div><div><h3>${esc(c.name)}</h3><p>${esc(c.cat)}・已放在房間裡</p></div></div>
+      <div class="rows"><div class="row"><span>佔地</span><b>${f.w} × ${f.d} cm</b></div><div class="row"><span>高度</span><b>${c.h} cm</b></div>
+      <div class="row"><span>離左牆</span><b>${it.x} cm</b></div><div class="row"><span>離上牆</span><b>${it.y} cm</b></div></div>
+      <div class="state${st.bad ? " bad" : ""}">${esc(st.text)}</div>
+      <div class="btns"><button class="btn" data-a="rot">旋轉</button><button class="btn" data-a="dup">複製</button><button class="btn dg" data-a="del">移除</button></div>`;
+  } else {
+    insp.className = "insp" + (items.length ? "" : " none");
+    insp.innerHTML = `<h4>房間</h4><div class="rows"><div class="row"><span>臥室</span><b>${ROOM.w} × ${ROOM.d} cm</b></div><div class="row"><span>門</span><b>下方牆面左側・寬 ${DOOR.w} cm</b></div><div class="row"><span>窗</span><b>上方牆面・寬 ${WIN.w} cm</b></div></div>
+      <h4>已放的傢俱</h4>` + (items.length ? `<div class="plist">${items.map(i => { const s = check(i); return `<button class="pi" data-u="${i.uid}"><i style="background:${DEF[i.id].color}"></i><span>${esc(DEF[i.id].name)}</span><small class="${s.bad ? "bad" : ""}">${s.person ? "人物" : s.bad ? "放不下" : "放得下"}</small></button>`; }).join("")}</div>` : `<p class="empty">從左邊點一件傢俱，它會出現在房間左上角。</p>`);
   }
-
-  // ===== 動作 =====
-  function place(it) {
-    if (placed.has(it.id)) return;
-    const el = document.createElement("div");
-    el.className = "f";
-    el.innerHTML = `<div class="art">${art(it)}</div><div class="tx"><b>${it.name}</b><small></small></div>`;
-    el.style.zIndex = ++zTop;
-    const p = { it, x: 0, y: 0, w: it.w, d: it.d, rot: 0, el, art: el.querySelector(".art") };
-    placed.set(it.id, p);
-    plan.appendChild(el);
-    enableDrag(p);
-    selected = it.id;
-    renderCards(); renderUI();
-  }
-
-  function rotate() {
-    const p = selected && placed.get(selected);
-    if (!p) return;
-    const cx = p.x + p.w / 2, cy = p.y + p.d / 2;
-    [p.w, p.d] = [p.d, p.w];
-    p.rot = (p.rot + 1) % 4;
-    p.x = Math.round((cx - p.w / 2) / SNAP) * SNAP;
-    p.y = Math.round((cy - p.d / 2) / SNAP) * SNAP;
-    clamp(p);
-    renderUI();
-  }
-
-  function removeSel() {
-    const p = selected && placed.get(selected);
-    if (!p) return;
-    p.el.remove();
-    placed.delete(p.it.id);
-    selected = null;
-    renderCards(); renderUI();
-  }
-
-  function clamp(p) {
-    p.x = Math.max(-MARGIN, Math.min(ROOM.w + MARGIN - p.w, p.x));
-    p.y = Math.max(-MARGIN, Math.min(ROOM.d + MARGIN - p.d, p.y));
-  }
-
-  function enableDrag(p) {
-    let sx, sy, x0, y0, pid = null;
-    p.el.addEventListener("pointerdown", e => {
-      e.stopPropagation();
-      pid = e.pointerId;
-      p.el.setPointerCapture(pid);
-      p.el.classList.add("drag");
-      p.el.style.zIndex = ++zTop;
-      sx = e.clientX; sy = e.clientY; x0 = p.x; y0 = p.y;
-      selected = p.it.id;
-      renderUI();
-    });
-    p.el.addEventListener("pointermove", e => {
-      if (e.pointerId !== pid) return;
-      p.x = Math.round((x0 + (e.clientX - sx) / scale) / SNAP) * SNAP;
-      p.y = Math.round((y0 + (e.clientY - sy) / scale) / SNAP) * SNAP;
-      clamp(p);
-      renderUI();
-    });
-    const end = e => { if (e.pointerId === pid) { pid = null; p.el.classList.remove("drag"); } };
-    p.el.addEventListener("pointerup", end);
-    p.el.addEventListener("pointercancel", end);
-  }
-
-  stage.addEventListener("pointerdown", e => {
-    if (e.target.closest(".tools, .insp")) return;
-    if (selected) { selected = null; renderUI(); }
-  });
-  $("tRotate").addEventListener("click", rotate);
-  $("iRotate").addEventListener("click", rotate);
-  $("tRemove").addEventListener("click", removeSel);
-  $("iRemove").addEventListener("click", removeSel);
-  document.addEventListener("keydown", e => {
-    if (e.key === "r" || e.key === "R") rotate();
-    else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); removeSel(); }
-    else if (e.key === "Escape") { selected = null; renderUI(); }
-  });
-
-  function fit() {
-    const r = stage.getBoundingClientRect();
-    const narrow = r.width < 600;
-    const availW = r.width - 30, availH = r.height - (narrow ? 90 : 40);
-    scale = Math.max(0.6, Math.min(availW / (ROOM.w + MARGIN * 2), availH / (ROOM.d + MARGIN * 2)));
-    buildPlan();
-    renderUI();
-  }
-  window.addEventListener("resize", fit);
+  const furn = items.filter(i => !DEF[i.id].person), bad = furn.filter(i => check(i).bad).length, pill = $("pill");
+  pill.className = "pill" + (!furn.length ? "" : bad ? " bad" : " ok");
+  pill.lastChild.textContent = !furn.length ? "還沒有放傢俱" : bad ? `${bad} 件放不下` : "全部放得下";
   renderCards();
-  fit();
+  window.claude?.hot?.snapshot?.(() => ({ items, uidN, mode, name: $("planName").value }));
+}
+$("insp").addEventListener("click", e => {
+  const a = e.target.closest("[data-a]")?.dataset.a, u = e.target.closest("[data-u]")?.dataset.u;
+  if (a === "rot") rotate(); else if (a === "dup") dup(); else if (a === "del") del();
+  else if (u) { selected = +u; ui(); }
+});
+
+// ===== 動作 =====
+const save = () => { hist.push(JSON.stringify(items)); if (hist.length > 60) hist.shift(); };
+const snap = v => Math.round(v / SNAP) * SNAP;
+function clamp(it) { const f = fp(it); it.x = Math.max(-MARGIN, Math.min(ROOM.w + MARGIN - f.w, it.x)); it.y = Math.max(-MARGIN, Math.min(ROOM.d + MARGIN - f.d, it.y)); }
+function add(id) {
+  save();
+  const it = { uid: uidN++, id, x: 0, y: 0, rot: 0 };
+  items.push(it); if (T) makeGroup(it); selected = it.uid; ui();
+}
+function rotate() {
+  const it = items.find(i => i.uid === selected); if (!it) return; save();
+  const f = fp(it), cx = it.x + f.w / 2, cy = it.y + f.d / 2;
+  it.rot = (it.rot + 1) % 4; const g = fp(it);
+  it.x = snap(cx - g.w / 2); it.y = snap(cy - g.d / 2); clamp(it); ui();
+}
+function dup() {
+  const it = items.find(i => i.uid === selected); if (!it) return; save();
+  const n = { ...it, uid: uidN++, x: it.x + 20, y: it.y + 20 }; clamp(n);
+  items.push(n); if (T) makeGroup(n); selected = n.uid; ui();
+}
+function del() {
+  const i = items.findIndex(x => x.uid === selected); if (i < 0) return; save();
+  const [it] = items.splice(i, 1);
+  if (T) { furnRoot.remove(groups.get(it.uid)); groups.delete(it.uid); labels.get(it.uid).remove(); labels.delete(it.uid); }
+  selected = null; ui();
+}
+function undo() { if (!hist.length) return; items = JSON.parse(hist.pop()); if (!items.some(i => i.uid === selected)) selected = null; rebuild(); ui(); }
+$("tRot").onclick = rotate; $("tDup").onclick = dup; $("tDel").onclick = del; $("tUndo").onclick = undo;
+document.addEventListener("keydown", e => {
+  if (e.target.matches("input")) return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); }
+  else if (e.key === "r" || e.key === "R") rotate();
+  else if (e.key === "d" || e.key === "D") dup();
+  else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); del(); }
+  else if (e.key === "Escape") { selected = null; ui(); }
+});
+
+// ===== 模式 =====
+function setMode(m) {
+  mode = m;
+  $("m2d").classList.toggle("on", m === "2d"); $("m3d").classList.toggle("on", m === "3d");
+  labelBox.classList.toggle("m3", m === "3d");
+  $("hud").hidden = $("hint3").hidden = m !== "3d";
+  if (!T) return;
+  controls.enabled = m === "3d";
+  floorMat.color.set(m === "3d" ? "#c3a27a" : "#fbfaf6");
+  scene.traverse(o => { if (o.isMesh && o !== floorMesh && o !== groundMesh && !o.userData.noShadow) o.castShadow = m === "3d" || false; });
+  wallMat.color.set(m === "3d" ? "#f3f1ec" : "#2f3a42");
+  winMat.color.set(m === "3d" ? "#f3f1ec" : "#bfe0ea");
+  edgeMat.opacity = m === "3d" ? .3 : .12;
+  gridMats.forEach(g => g.opacity = g.userData.op * (m === "3d" ? .45 : 1));
+  ui();
+}
+$("m2d").onclick = () => setMode("2d"); $("m3d").onclick = () => setMode("3d");
+$("planName").addEventListener("input", ui);
+
+// ===== 初始化 three.js =====
+function init() {
+  T = window.THREE;
+  if (!T || !T.OrbitControls) { $("lprog").textContent = "3D 引擎載入失敗，請重新整理頁面"; return; }
+  $("loading").remove();
+  renderer = new T.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+  host.appendChild(renderer.domElement);
+  scene = new T.Scene();
+  const cx = ROOM.w / 2, cz = ROOM.d / 2;
+
+  scene.add(new T.HemisphereLight(0xffffff, 0xb5bdb9, .82));
+  const sun = new T.DirectionalLight(0xfff0d4, 1.05);
+  sun.position.set(cx - 70, 440, -360); sun.target.position.set(cx, 0, cz + 10);
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -360, right: 360, top: 360, bottom: -360, near: 10, far: 1800 }); sun.shadow.bias = -.0006;
+  sun.shadow.radius = 4; scene.add(sun, sun.target);
+
+  groundMat = new T.MeshStandardMaterial({ color: 0xe4e8e5, roughness: 1 });
+  const ground = new T.Mesh(new T.PlaneGeometry(4000, 4000), groundMat);
+  groundMesh = ground; ground.rotation.x = -Math.PI / 2; ground.position.set(cx, -1, cz); ground.receiveShadow = true; scene.add(ground);
+
+  floorMat = new T.MeshStandardMaterial({ color: 0xfbfaf6, roughness: .9 });
+  const floor = new T.Mesh(new T.PlaneGeometry(ROOM.w, ROOM.d), floorMat);
+  floorMesh = floor; floor.rotation.x = -Math.PI / 2; floor.position.set(cx, 0, cz); floor.receiveShadow = true; scene.add(floor);
+
+  const minor = [], major = [];
+  for (let x = 0; x <= ROOM.w; x += 10) (x % 50 ? minor : major).push(x, .2, 0, x, .2, ROOM.d);
+  for (let z = 0; z <= ROOM.d; z += 10) (z % 50 ? minor : major).push(0, .2, z, ROOM.w, .2, z);
+  for (const [arr, op] of [[minor, .07], [major, .17]]) {
+    const geo = new T.BufferGeometry(); geo.setAttribute("position", new T.Float32BufferAttribute(arr, 3));
+    const gm = new T.LineBasicMaterial({ color: 0x28394a, transparent: true, opacity: op }); gm.userData.op = op; gridMats.push(gm);
+    scene.add(new T.LineSegments(geo, gm));
+  }
+
+  const zone = new T.Mesh(new T.PlaneGeometry(ZONE.w, ZONE.d), new T.MeshBasicMaterial({ color: 0x1c6f62, transparent: true, opacity: .1, depthWrite: false }));
+  zone.rotation.x = -Math.PI / 2; zone.position.set(ZONE.x + ZONE.w / 2, .3, ZONE.y + ZONE.d / 2); scene.add(zone);
+  const arc = [new T.Vector3(0, .5, ROOM.d)];
+  for (let i = 0; i <= 24; i++) { const t = i / 24 * Math.PI / 2; arc.push(new T.Vector3(DOOR.w * Math.sin(t), .5, ROOM.d - DOOR.w * Math.cos(t))); }
+  arc.push(new T.Vector3(0, .5, ROOM.d));
+  scene.add(new T.Line(new T.BufferGeometry().setFromPoints(arc), new T.LineBasicMaterial({ color: 0x1c6f62 })));
+
+  edgeMat = new T.LineBasicMaterial({ color: 0x2c3532, transparent: true, opacity: .3 });
+  wallMat = new T.MeshStandardMaterial({ color: 0x2f3a42, roughness: .95 });
+  winMat = new T.MeshStandardMaterial({ color: 0xbfe0ea, roughness: .95 });
+  const t = 10, wall = (w, d, x, z, nx, nz, h = WALL_H, y0 = 0, mt = wallMat) => {
+    const m = new T.Mesh(new T.BoxGeometry(w, h, d), mt); m.position.set(x, y0 + h / 2, z); m.castShadow = m.receiveShadow = true;
+    edges(m, .45); scene.add(m); walls.push({ m, n: new T.Vector3(nx, 0, nz), h, y0, c: new T.Vector3(x, 0, z) });
+    const gh = new T.Mesh(m.geometry, new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false })); gh.position.copy(m.position); gh.castShadow = true; gh.userData.ghost = true; scene.add(gh);
+    return m;
+  };
+  wall(t, ROOM.d + 2 * t, -t / 2, cz, -1, 0);
+  wall(t, ROOM.d + 2 * t, ROOM.w + t / 2, cz, 1, 0);
+  // 上方牆：中間開一扇窗
+  const wR = WIN.x + WIN.w, wTop = WIN.sill + WIN.h;
+  wall(WIN.x + t, t, (WIN.x - t) / 2, -t / 2, 0, -1);
+  wall(ROOM.w + t - wR, t, (wR + ROOM.w + t) / 2, -t / 2, 0, -1);
+  wall(WIN.w, t, WIN.x + WIN.w / 2, -t / 2, 0, -1, WIN.sill, 0, winMat);
+  wall(WIN.w, t, WIN.x + WIN.w / 2, -t / 2, 0, -1, WALL_H - wTop, wTop, winMat);
+  const fm = mat("#ffffff"), wn = new T.Vector3(0, 0, -1), wc = new T.Vector3(WIN.x + WIN.w / 2, 0, -t / 2);
+  const frame = (w, h, x, y) => { const m = new T.Mesh(new T.BoxGeometry(w, h, 6), fm); m.position.set(x, y, -t / 2); m.castShadow = true; edges(m, .4); scene.add(m); walls.push({ m, n: wn, c: wc, hide: true }); };
+  const wx = WIN.x + WIN.w / 2, wy = WIN.sill + WIN.h / 2;
+  frame(WIN.w, 5, wx, WIN.sill + 2.5); frame(WIN.w, 5, wx, wTop - 2.5);
+  frame(5, WIN.h, WIN.x + 2.5, wy); frame(5, WIN.h, wR - 2.5, wy);
+  frame(4, WIN.h, wx, wy); frame(WIN.w, 4, wx, wy + 15);
+  const glass = new T.Mesh(new T.PlaneGeometry(WIN.w - 8, WIN.h - 8), new T.MeshStandardMaterial({ color: 0xcfe8f2, transparent: true, opacity: .16, depthWrite: false, side: T.DoubleSide }));
+  glass.userData.noShadow = true; glass.position.set(wx, wy, -t / 2); scene.add(glass); walls.push({ m: glass, n: wn, c: wc, hide: true });
+  // 看不見的天花板：只用來擋陽光，讓光只從窗戶照進來
+  const ceil = new T.Mesh(new T.BoxGeometry(ROOM.w + 40, 2, ROOM.d + 40), new T.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+  ceil.position.set(cx, WALL_H + 1, cz); ceil.castShadow = true; ceil.userData.ceil = true; scene.add(ceil);
+  const bw = ROOM.w + t - DOOR.w; wall(bw, t, DOOR.w + bw / 2, ROOM.d + t / 2, 0, 1);
+  wall(t, t, -t / 2, ROOM.d + t / 2, 0, 1);
+  wall(DOOR.w, t, DOOR.w / 2, ROOM.d + t / 2, 0, 1, WALL_H - 205, 205);
+
+  furnRoot = new T.Group(); scene.add(furnRoot);
+
+  cam2 = new T.OrthographicCamera(-1, 1, 1, -1, 1, 3000);
+  cam2.position.set(cx, 1200, cz); cam2.up.set(0, 0, -1); cam2.lookAt(cx, 0, cz);
+  cam3 = new T.PerspectiveCamera(38, 1, 5, 6000);
+  controls = new T.OrbitControls(cam3, renderer.domElement);
+  controls.target.set(cx, 30, cz); controls.enableDamping = true; controls.maxPolarAngle = 1.38;
+  controls.minDistance = 220; controls.maxDistance = 1500; controls.enablePan = true;
+  view3("angle");
+
+  new ResizeObserver(resize).observe(host); resize();
+  theme(); matchMedia("(prefers-color-scheme: dark)").addEventListener("change", theme);
+  new MutationObserver(theme).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+  for (const [txt, x, z, cls] of [[`${ROOM.w} cm`, cx, -34, ""], [`${ROOM.d} cm`, -34, cz, " v"], ["門", DOOR.w / 2, ROOM.d - 28, " door"], ["窗", WIN.x + WIN.w + 18, -22, " door"]]) {
+    const d = document.createElement("div"); d.className = "dim" + cls; d.textContent = txt; d._p = new T.Vector3(x, 0, z); labelBox.appendChild(d);
+  }
+  rebuild(); setMode(mode); bindPointer(); loop();
+}
+function view3(kind) {
+  const cx = ROOM.w / 2, cz = ROOM.d / 2;
+  if (kind === "top") cam3.position.set(cx, 760, cz + 1); else cam3.position.set(cx - 330, 470, cz + 520);
+  controls.target.set(cx, 30, cz); controls.update();
+}
+$("vReset").onclick = () => T && view3("angle"); $("vTop").onclick = () => T && view3("top");
+function resize() {
+  const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
+  renderer.setSize(w, h, false);
+  cam3.aspect = w / h; cam3.updateProjectionMatrix();
+  const needW = ROOM.w + MARGIN * 2 + 40, needH = ROOM.d + MARGIN * 2 + 60, a = w / h;
+  let hw, hh; if (a > needW / needH) { hh = needH / 2; hw = hh * a; } else { hw = needW / 2; hh = hw / a; }
+  const narrow = w < 600;
+  Object.assign(cam2, { left: -hw, right: hw, top: hh, bottom: -hh });
+  cam2.position.x = ROOM.w / 2 + (narrow ? 0 : hw * .12); cam2.updateProjectionMatrix();
+}
+function theme() {
+  const c = getComputedStyle($("probe")).backgroundColor;
+  scene.background = new T.Color(c); groundMat.color.set(c);
+}
+const cam = () => mode === "3d" ? cam3 : cam2;
+
+// ===== 拖曳與選取 =====
+function bindPointer() {
+  const ray = new T.Raycaster(), ndc = new T.Vector2(), plane = new T.Plane(new T.Vector3(0, 1, 0), 0), hit = new T.Vector3();
+  const el = renderer.domElement;
+  const setNdc = e => { const r = el.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(ndc, cam()); };
+  const floorAt = e => { setNdc(e); return ray.ray.intersectPlane(plane, hit) ? hit.clone() : null; };
+  let drag = null, down = null;
+  el.addEventListener("pointerdown", e => {
+    down = { x: e.clientX, y: e.clientY };
+    setNdc(e);
+    const h = ray.intersectObjects(furnRoot.children, true)[0];
+    if (!h) return;
+    let o = h.object; while (o && !o.userData.uid) o = o.parent;
+    const it = items.find(i => i.uid === o?.userData.uid); if (!it) return;
+    const p = floorAt(e); if (!p) return;
+    selected = it.uid; controls.enabled = false;
+    drag = { it, ox: it.x - p.x, oz: it.y - p.z, before: JSON.stringify(items), moved: false };
+    el.setPointerCapture(e.pointerId); ui();
+  });
+  el.addEventListener("pointermove", e => {
+    if (!drag) return;
+    const p = floorAt(e); if (!p) return;
+    const nx = snap(p.x + drag.ox), ny = snap(p.z + drag.oz);
+    if (nx !== drag.it.x || ny !== drag.it.y) {
+      if (!drag.moved) { hist.push(drag.before); drag.moved = true; }
+      drag.it.x = nx; drag.it.y = ny; clamp(drag.it); ui();
+    }
+  });
+  const up = e => {
+    if (drag) { drag = null; controls.enabled = mode === "3d"; ui(); }
+    else if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5 && selected !== null) { selected = null; ui(); }
+    down = null;
+  };
+  el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+}
+
+// ===== 畫面更新 =====
+const v = { x: 0, y: 0, z: 0 };
+function loop() {
+  requestAnimationFrame(loop);
+  if (mode === "3d") controls.update();
+  for (const w of walls) {
+    const low = mode === "3d" && w.n.dot(new T.Vector3().subVectors(cam3.position, w.c)) > 0;
+    if (w.y0 || w.hide) { w.m.visible = !low; continue; }
+    const h = low ? LOW_H : w.h; w.m.scale.y = h / w.h; w.m.position.y = h / 2;
+  }
+  const c = cam(); renderer.render(scene, c);
+  const w = host.clientWidth, h = host.clientHeight, p = new T.Vector3();
+  for (const it of items) {
+    const l = labels.get(it.uid); if (!l) continue;
+    const f = fp(it); p.set(it.x + f.w / 2, mode === "3d" ? DEF[it.id].h + 14 : 0, it.y + f.d / 2).project(c);
+    l.style.left = (p.x + 1) / 2 * w + "px"; l.style.top = (1 - p.y) / 2 * h + "px";
+  }
+  for (const d of labelBox.querySelectorAll(".dim")) {
+    p.copy(d._p).project(c); d.style.left = (p.x + 1) / 2 * w + "px"; d.style.top = (1 - p.y) / 2 * h + "px";
+  }
+}
+
+// ===== 還原上次的狀態 =====
+function start(d) {
+  if (d && Array.isArray(d.items)) { items = d.items; uidN = d.uidN || items.length + 1; mode = d.mode || "2d"; if (d.name) $("planName").value = d.name; }
+  setMode(mode); ui();
+  if (window.THREE) init(); else addEventListener("load", init);
+}
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
 </script>
 </body>
 </html>
