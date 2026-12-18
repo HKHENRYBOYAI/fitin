@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>放得下 FitIn</title>
+<style>
+  :root {
+    --bg: #eceeeb; --stage: #e4e8e5; --panel: #ffffff; --panel-2: #f3f5f2;
+    --line: #dde2dd; --line-2: #c9d0ca;
+    --fg: #17211f; --fg-2: #52605c; --fg-3: #84908c;
+    --accent: #1c6f62; --accent-fg: #ffffff; --accent-soft: #dcefe8; --accent-ink: #145247;
+    --select: #ee8a1e; --danger: #c43f2e; --danger-soft: #fbe3df;
+    --paper: #fbfaf6; --grid: rgba(40, 60, 80, .07); --grid2: rgba(40, 60, 80, .16); --wall: #2f3a42;
+    --shadow: 0 1px 2px rgba(20, 35, 30, .08), 0 6px 20px rgba(20, 35, 30, .1);
+    --r: 10px;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font: 14px/1.45 -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+    background: var(--bg); color: var(--fg); overflow: hidden; -webkit-font-smoothing: antialiased;
+  }
+  button { font: inherit; color: inherit; }
+  h1, h2, h3, p { margin: 0; }
+  .app { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+
+  /* 上方標題列 */
+  .top { display: flex; align-items: center; gap: 12px; padding: 10px 18px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .logo { width: 32px; height: 32px; border-radius: 9px; background: var(--accent); display: grid; place-items: center; flex: none; }
+  .brand h1 { font-size: 17px; font-weight: 750; letter-spacing: .01em; }
+  .brand p { font-size: 12px; color: var(--fg-3); }
+  .pill { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 99px; font-weight: 650; font-size: 13px; background: var(--panel-2); color: var(--fg-2); }
+  .pill.ok { background: var(--accent-soft); color: var(--accent-ink); }
+  .pill.bad { background: var(--danger-soft); color: var(--danger); }
+  .pill i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+
+  /* 主畫面 */
+  .main { display: flex; min-height: 0; }
+  .side { width: 300px; flex: none; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .side-h { padding: 14px 14px 10px; display: flex; align-items: baseline; justify-content: space-between; }
+  .side-h h2 { font-size: 12px; font-weight: 750; letter-spacing: .06em; color: var(--fg-3); }
+  .count { font-size: 12.5px; color: var(--fg-2); font-variant-numeric: tabular-nums; }
+  .side .hint { padding: 0 14px 10px; font-size: 12.5px; color: var(--fg-3); }
+  .cards { padding: 0 14px 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 9px; overflow-y: auto; align-content: start; }
+  .card { position: relative; display: flex; flex-direction: column; text-align: left; border: 1px solid var(--line); background: var(--panel); border-radius: var(--r); padding: 0 0 8px; cursor: pointer; overflow: hidden; }
+  .card:hover:not(:disabled) { border-color: var(--accent); box-shadow: 0 2px 8px rgba(0, 0, 0, .08); }
+  .card:disabled { cursor: default; }
+  .card:disabled .thumb { opacity: .4; }
+  .thumb { aspect-ratio: 13 / 9; background: var(--panel-2); display: grid; place-items: center; }
+  .thumb svg { width: 78%; height: auto; }
+  .card b { font-size: 13.5px; padding: 6px 9px 0; }
+  .card span { font-size: 11.5px; color: var(--fg-3); padding: 0 9px; font-variant-numeric: tabular-nums; }
+  .tag { font-style: normal; position: absolute; top: 6px; right: 6px; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: var(--fg); color: var(--panel); }
+
+  /* 平面圖 */
+  .stage { position: relative; flex: 1; min-width: 0; background: var(--stage); overflow: hidden; }
+  .plan { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); touch-action: none; }
+  .room {
+    position: absolute; background-color: var(--paper);
+    box-shadow: 0 0 0 5px var(--wall), var(--shadow);
+  }
+  .doorgap { position: absolute; background: var(--paper); height: 7px; }
+  .doorzone { position: absolute; border: 1.5px dashed rgba(28, 111, 98, .45); background: rgba(28, 111, 98, .06); pointer-events: none; }
+  .doorzone svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .doorzone em { position: absolute; left: 6px; top: 4px; font-style: normal; font-size: 11px; font-weight: 650; color: var(--accent-ink); }
+  .dim { position: absolute; font-size: 11.5px; font-weight: 650; color: var(--fg-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+  .f {
+    position: absolute; border-radius: 5px; border: 1.5px solid rgba(0, 0, 0, .22);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); line-height: 1.2;
+    cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none;
+    transition: box-shadow .12s;
+  }
+  .f b { font-size: 13px; }
+  .f small { font-size: 10.5px; opacity: .92; font-variant-numeric: tabular-nums; }
+  .f.sel { box-shadow: 0 0 0 3px var(--select), 0 6px 16px rgba(0, 0, 0, .18); }
+  .f.drag { cursor: grabbing; }
+  .f.bad {
+    background-image: repeating-linear-gradient(135deg, rgba(196, 63, 46, .92) 0 8px, rgba(214, 86, 69, .92) 8px 16px) !important;
+    border-color: var(--danger);
+  }
+  .badge {
+    position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
+    background: var(--danger); color: #fff; text-shadow: none; font-size: 12px; font-weight: 700;
+    padding: 3px 9px; border-radius: 7px; white-space: nowrap; box-shadow: var(--shadow); pointer-events: none;
+  }
+  .badge::after { content: ""; position: absolute; top: 100%; left: 50%; margin-left: -5px; border: 5px solid transparent; border-top-color: var(--danger); }
+
+  /* 浮動工具列 */
+  .tools { position: absolute; top: 12px; left: 14px; z-index: 50; display: flex; align-items: center; gap: 3px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 4px; box-shadow: var(--shadow); }
+  .tools button { display: flex; flex-direction: column; align-items: center; gap: 2px; border: 0; background: transparent; border-radius: 8px; padding: 5px 11px; min-width: 56px; cursor: pointer; color: var(--fg-2); font-size: 11.5px; font-weight: 650; }
+  .tools button:hover:not(:disabled) { background: var(--panel-2); color: var(--fg); }
+  .tools button:disabled { opacity: .38; cursor: default; }
+  .tools .danger:not(:disabled) { color: var(--danger); }
+  .tools .sep { width: 1px; align-self: stretch; background: var(--line); margin: 2px 4px; }
+  .tools .tip { padding: 0 10px 0 4px; font-size: 12.5px; color: var(--fg-3); max-width: 220px; }
+
+  /* 右側資訊面板 */
+  .insp { position: absolute; right: 14px; top: 12px; z-index: 50; width: 250px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 14px; display: grid; gap: 12px; }
+  .insp[hidden] { display: none; }
+  .insp-h { display: flex; align-items: center; gap: 10px; }
+  .insp-h .sw { width: 30px; height: 30px; border-radius: 8px; flex: none; }
+  .insp-h h3 { font-size: 15.5px; }
+  .insp-h p { font-size: 12px; color: var(--fg-3); }
+  .rows { display: grid; gap: 6px; }
+  .row { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; }
+  .row span { color: var(--fg-2); }
+  .row b { font-variant-numeric: tabular-nums; font-weight: 650; text-align: right; }
+  .state { padding: 8px 10px; border-radius: 9px; font-size: 13px; font-weight: 650; background: var(--accent-soft); color: var(--accent-ink); }
+  .state.bad { background: var(--danger-soft); color: var(--danger); }
+  .btns { display: flex; gap: 6px; }
+  .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid var(--line); background: var(--panel-2); border-radius: 8px; padding: 7px 10px; cursor: pointer; font-weight: 650; }
+  .btn:hover { border-color: var(--line-2); background: var(--line); }
+  .btn.danger { color: var(--danger); }
+
+  /* 下方狀態列 */
+  .status { display: flex; gap: 16px; align-items: center; padding: 6px 18px; background: var(--panel); border-top: 1px solid var(--line); font-size: 12px; color: var(--fg-3); white-space: nowrap; overflow: hidden; }
+  kbd { font: 600 11px ui-monospace, monospace; background: var(--panel-2); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; color: var(--fg-2); }
+
+  @media (max-width: 760px) {
+    .main { flex-direction: column; }
+    .side { width: 100%; max-height: 38%; border-right: 0; border-bottom: 1px solid var(--line); }
+    .cards { grid-template-columns: repeat(4, 1fr); }
+    .card b { font-size: 12.5px; }
+    .tools .tip { display: none; }
+    .insp { top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; }
+    .status { display: none; }
+    .app { grid-template-rows: auto minmax(0, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="logo">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 4l9 6.5V20H3z"/><path d="M8 20v-6h8v6"/></svg>
+    </div>
+    <div class="brand">
+      <h1>放得下 FitIn</h1>
+      <p>搬進去之前，先在房間裡擺一次</p>
+    </div>
+    <div class="pill" id="pill"><i></i><span>還沒有放傢俱</span></div>
+  </header>
+
+  <div class="main">
+    <aside class="side">
+      <div class="side-h"><h2>我的傢俱</h2><span class="count" id="count"></span></div>
+      <p class="hint">點一下卡片，傢俱會出現在房間左上角。</p>
+      <div class="cards" id="cards"></div>
+    </aside>
+
+    <section class="stage" id="stage">
+      <div class="tools">
+        <button id="tRotate" disabled title="旋轉（R）">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>旋轉
+        </button>
+        <button id="tRemove" class="danger" disabled title="移除（Delete）">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></svg>移除
+        </button>
+        <span class="sep"></span>
+        <span class="tip" id="tip">先點一件傢俱，才能旋轉或移除</span>
+      </div>
+
+      <div class="plan" id="plan"></div>
+
+      <div class="insp" id="insp" hidden>
+        <div class="insp-h">
+          <div class="sw" id="iSw"></div>
+          <div><h3 id="iName"></h3><p>已放在房間裡</p></div>
+        </div>
+        <div class="rows">
+          <div class="row"><span>尺寸</span><b id="iSize"></b></div>
+          <div class="row"><span>離左牆</span><b id="iX"></b></div>
+          <div class="row"><span>離上牆</span><b id="iY"></b></div>
+        </div>
+        <div class="state" id="iState"></div>
+        <div class="btns">
+          <button class="btn" id="iRotate">旋轉</button>
+          <button class="btn danger" id="iRemove">移除</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <footer class="status">
+    <span>點卡片：放進房間</span><span>拖曳：調整位置（每 10 cm 一格）</span>
+    <span><kbd>R</kbd> 旋轉</span><span><kbd>Delete</kbd> 移除</span><span><kbd>Esc</kbd> 取消選取</span>
+    <span style="margin-left:auto">臥室 300 × 350 cm・門在下方牆面，寬 90 cm</span>
+  </footer>
+</div>
+
+<script>
+  // ===== 範例資料（單位：cm）=====
+  const ROOM = { w: 300, d: 350 };
+  const DOOR = { x: 0, w: 90 };                       // 下方牆面，從左邊算起
+  const DOOR_ZONE = { x: DOOR.x, y: ROOM.d - 90, w: DOOR.w, d: 90 };  // 開門需要的空間
+  const ITEMS = [
+    { id: "desk",     name: "書桌",   w: 120, d: 60,  color: "#c58b52", kind: "desk" },
+    { id: "bed",      name: "單人床", w: 100, d: 200, color: "#5d86ad", kind: "bed" },
+    { id: "wardrobe", name: "衣櫃",   w: 90,  d: 60,  color: "#7f9461", kind: "wardrobe" },
+    { id: "shelf",    name: "書櫃",   w: 80,  d: 30,  color: "#9c6f7d", kind: "shelf" }
+  ];
+  const SNAP = 10, MARGIN = 70;
+
+  const $ = id => document.getElementById(id);
+  const stage = $("stage"), plan = $("plan");
+  const placed = new Map();   // id -> { it, x, y, w, d, el }
+  let selected = null, scale = 1, zTop = 10;
+
+  // ===== 傢俱縮圖 =====
+  function thumb(kind, c) {
+    const s = {
+      desk: `<rect x="20" y="14" width="60" height="28" rx="3" fill="${c}"/><circle cx="50" cy="54" r="8" fill="${c}" opacity=".45"/>`,
+      bed: `<rect x="31" y="6" width="38" height="58" rx="4" fill="${c}"/><rect x="35" y="10" width="30" height="11" rx="3" fill="#fff" opacity=".7"/>`,
+      wardrobe: `<rect x="26" y="19" width="48" height="32" rx="2" fill="${c}"/><line x1="50" y1="22" x2="50" y2="48" stroke="#fff" stroke-width="2" opacity=".7"/>`,
+      shelf: `<rect x="20" y="27" width="60" height="18" rx="2" fill="${c}"/><g stroke="#fff" stroke-width="2" opacity=".7"><line x1="35" y1="29" x2="35" y2="43"/><line x1="50" y1="29" x2="50" y2="43"/><line x1="65" y1="29" x2="65" y2="43"/></g>`
+    }[kind];
+    return `<svg viewBox="0 0 100 70">${s}</svg>`;
+  }
+
+  // ===== 狀態判斷 =====
+  function check(p) {
+    const over = Math.max(-p.x, -p.y, p.x + p.w - ROOM.w, p.y + p.d - ROOM.d);
+    if (over > 0) return { bad: true, badge: "放不下", text: `放不下：超出牆面 ${over} cm` };
+    const z = DOOR_ZONE;
+    const hit = p.x < z.x + z.w && p.x + p.w > z.x && p.y < z.y + z.d && p.y + p.d > z.y;
+    if (hit) return { bad: true, badge: `放不下：${p.it.name}擋住門`, text: `放不下：${p.it.name}擋住門` };
+    return { bad: false, text: "放得下" };
+  }
+
+  // ===== 繪製 =====
+  function buildPlan() {
+    plan.innerHTML = "";
+    const W = (ROOM.w + MARGIN * 2) * scale, H = (ROOM.d + MARGIN * 2) * scale;
+    plan.style.width = W + "px"; plan.style.height = H + "px";
+    const o = MARGIN * scale;
+
+    const room = document.createElement("div");
+    room.className = "room";
+    Object.assign(room.style, { left: o + "px", top: o + "px", width: ROOM.w * scale + "px", height: ROOM.d * scale + "px" });
+    const g1 = 10 * scale, g2 = 50 * scale;
+    room.style.backgroundImage =
+      "linear-gradient(to right, var(--grid2) 1px, transparent 1px), linear-gradient(to bottom, var(--grid2) 1px, transparent 1px)," +
+      "linear-gradient(to right, var(--grid) 1px, transparent 1px), linear-gradient(to bottom, var(--grid) 1px, transparent 1px)";
+    room.style.backgroundSize = `${g2}px ${g2}px, ${g2}px ${g2}px, ${g1}px ${g1}px, ${g1}px ${g1}px`;
+    plan.appendChild(room);
+
+    const gap = document.createElement("div");
+    gap.className = "doorgap";
+    Object.assign(gap.style, { left: o + DOOR.x * scale + "px", top: o + ROOM.d * scale - 1 + "px", width: DOOR.w * scale + "px" });
+    plan.appendChild(gap);
+
+    const zone = document.createElement("div");
+    zone.className = "doorzone";
+    const zw = DOOR_ZONE.w * scale, zh = DOOR_ZONE.d * scale;
+    Object.assign(zone.style, { left: o + DOOR_ZONE.x * scale + "px", top: o + DOOR_ZONE.y * scale + "px", width: zw + "px", height: zh + "px" });
+    zone.innerHTML = `<em>門</em><svg viewBox="0 0 ${zw} ${zh}"><path d="M0 ${zh} L0 0 A ${zw} ${zh} 0 0 1 ${zw} ${zh}" fill="none" stroke="rgba(28,111,98,.55)" stroke-width="1.5"/></svg>`;
+    plan.appendChild(zone);
+
+    const top = document.createElement("div");
+    top.className = "dim"; top.textContent = `${ROOM.w} cm`;
+    Object.assign(top.style, { left: o + ROOM.w * scale / 2 + "px", top: o - 30 + "px", transform: "translateX(-50%)" });
+    plan.appendChild(top);
+    const side = document.createElement("div");
+    side.className = "dim"; side.textContent = `${ROOM.d} cm`;
+    Object.assign(side.style, { left: o - 30 + "px", top: o + ROOM.d * scale / 2 + "px", transform: "translate(-50%, -50%) rotate(-90deg)" });
+    plan.appendChild(side);
+
+    placed.forEach(p => plan.appendChild(p.el));
+  }
+
+  function draw(p) {
+    const o = MARGIN * scale;
+    Object.assign(p.el.style, {
+      left: o + p.x * scale + "px", top: o + p.y * scale + "px",
+      width: p.w * scale + "px", height: p.d * scale + "px", background: p.it.color
+    });
+    p.el.querySelector("small").textContent = `${p.w}×${p.d}`;
+    const st = check(p);
+    p.el.classList.toggle("bad", st.bad);
+    p.el.classList.toggle("sel", selected === p.it.id);
+    let b = p.el.querySelector(".badge");
+    if (st.bad) {
+      if (!b) { b = document.createElement("div"); b.className = "badge"; p.el.appendChild(b); }
+      b.textContent = st.badge;
+    } else if (b) b.remove();
+  }
+
+  function renderCards() {
+    const box = $("cards");
+    box.innerHTML = "";
+    ITEMS.forEach(it => {
+      const on = placed.has(it.id);
+      const c = document.createElement("button");
+      c.className = "card"; c.disabled = on;
+      c.innerHTML = `<div class="thumb">${thumb(it.kind, it.color)}</div><b>${it.name}</b><span>${it.w} × ${it.d} cm</span>` + (on ? `<i class="tag">已放入</i>` : "");
+      c.addEventListener("click", () => place(it));
+      box.appendChild(c);
+    });
+    $("count").textContent = `已放 ${placed.size} / ${ITEMS.length}`;
+  }
+
+  function renderUI() {
+    placed.forEach(draw);
+    const p = selected && placed.get(selected);
+    $("tRotate").disabled = $("tRemove").disabled = !p;
+    $("tip").textContent = p ? `已選取：${p.it.name}` : "先點一件傢俱，才能旋轉或移除";
+    $("insp").hidden = !p;
+    if (p) {
+      const st = check(p);
+      $("iSw").style.background = p.it.color;
+      $("iName").textContent = p.it.name;
+      $("iSize").textContent = `${p.w} × ${p.d} cm`;
+      $("iX").textContent = `${p.x} cm`;
+      $("iY").textContent = `${p.y} cm`;
+      $("iState").textContent = st.text;
+      $("iState").className = "state" + (st.bad ? " bad" : "");
+    }
+    const bad = [...placed.values()].filter(q => check(q).bad).length;
+    const pill = $("pill");
+    if (!placed.size) { pill.className = "pill"; pill.lastChild.textContent = "還沒有放傢俱"; }
+    else if (bad) { pill.className = "pill bad"; pill.lastChild.textContent = `${bad} 件放不下`; }
+    else { pill.className = "pill ok"; pill.lastChild.textContent = "全部放得下"; }
+  }
+
+  // ===== 動作 =====
+  function place(it) {
+    if (placed.has(it.id)) return;
+    const el = document.createElement("div");
+    el.className = "f";
+    el.innerHTML = `<b>${it.name}</b><small></small>`;
+    el.style.zIndex = ++zTop;
+    const p = { it, x: 0, y: 0, w: it.w, d: it.d, el };
+    placed.set(it.id, p);
+    plan.appendChild(el);
+    enableDrag(p);
+    selected = it.id;
+    renderCards(); renderUI();
+  }
+
+  function rotate() {
+    const p = selected && placed.get(selected);
+    if (!p) return;
+    const cx = p.x + p.w / 2, cy = p.y + p.d / 2;
+    [p.w, p.d] = [p.d, p.w];
+    p.x = Math.round((cx - p.w / 2) / SNAP) * SNAP;
+    p.y = Math.round((cy - p.d / 2) / SNAP) * SNAP;
+    clamp(p);
+    renderUI();
+  }
+
+  function removeSel() {
+    const p = selected && placed.get(selected);
+    if (!p) return;
+    p.el.remove();
+    placed.delete(p.it.id);
+    selected = null;
+    renderCards(); renderUI();
+  }
+
+  function clamp(p) {
+    p.x = Math.max(-MARGIN, Math.min(ROOM.w + MARGIN - p.w, p.x));
+    p.y = Math.max(-MARGIN, Math.min(ROOM.d + MARGIN - p.d, p.y));
+  }
+
+  function enableDrag(p) {
+    let sx, sy, x0, y0, pid = null;
+    p.el.addEventListener("pointerdown", e => {
+      e.stopPropagation();
+      pid = e.pointerId;
+      p.el.setPointerCapture(pid);
+      p.el.classList.add("drag");
+      p.el.style.zIndex = ++zTop;
+      sx = e.clientX; sy = e.clientY; x0 = p.x; y0 = p.y;
+      selected = p.it.id;
+      renderUI();
+    });
+    p.el.addEventListener("pointermove", e => {
+      if (e.pointerId !== pid) return;
+      p.x = Math.round((x0 + (e.clientX - sx) / scale) / SNAP) * SNAP;
+      p.y = Math.round((y0 + (e.clientY - sy) / scale) / SNAP) * SNAP;
+      clamp(p);
+      renderUI();
+    });
+    const end = e => { if (e.pointerId === pid) { pid = null; p.el.classList.remove("drag"); } };
+    p.el.addEventListener("pointerup", end);
+    p.el.addEventListener("pointercancel", end);
+  }
+
+  stage.addEventListener("pointerdown", e => {
+    if (e.target.closest(".tools, .insp")) return;
+    if (selected) { selected = null; renderUI(); }
+  });
+  $("tRotate").addEventListener("click", rotate);
+  $("iRotate").addEventListener("click", rotate);
+  $("tRemove").addEventListener("click", removeSel);
+  $("iRemove").addEventListener("click", removeSel);
+  document.addEventListener("keydown", e => {
+    if (e.key === "r" || e.key === "R") rotate();
+    else if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); removeSel(); }
+    else if (e.key === "Escape") { selected = null; renderUI(); }
+  });
+
+  function fit() {
+    const r = stage.getBoundingClientRect();
+    const narrow = r.width < 600;
+    const availW = r.width - 30, availH = r.height - (narrow ? 90 : 40);
+    scale = Math.max(0.6, Math.min(availW / (ROOM.w + MARGIN * 2), availH / (ROOM.d + MARGIN * 2)));
+    buildPlan();
+    renderUI();
+  }
+  window.addEventListener("resize", fit);
+  renderCards();
+  fit();
+</script>
+</body>
+</html>
