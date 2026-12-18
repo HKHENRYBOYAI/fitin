@@ -67,7 +67,7 @@
   .dim { position: absolute; font-size: 11.5px; font-weight: 650; color: var(--fg-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
   .f {
-    position: absolute; border-radius: 5px; border: 1.5px solid rgba(0, 0, 0, .22);
+    position: absolute; border-radius: 5px; border: 1.5px solid rgba(0, 0, 0, .18);
     display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
     color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .35); line-height: 1.2;
     cursor: grab; user-select: none; -webkit-user-select: none; touch-action: none;
@@ -77,9 +77,14 @@
   .f small { font-size: 10.5px; opacity: .92; font-variant-numeric: tabular-nums; }
   .f.sel { box-shadow: 0 0 0 3px var(--select), 0 6px 16px rgba(0, 0, 0, .18); }
   .f.drag { cursor: grabbing; }
-  .f.bad {
-    background-image: repeating-linear-gradient(135deg, rgba(196, 63, 46, .92) 0 8px, rgba(214, 86, 69, .92) 8px 16px) !important;
-    border-color: var(--danger);
+  .f .art { position: absolute; left: 50%; top: 50%; pointer-events: none; }
+  .f .art svg { display: block; width: 100%; height: 100%; }
+  .f .tx { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; }
+  .f .tx b, .f .tx small { color: #1d2422; text-shadow: none; background: rgba(255, 255, 255, .86); border-radius: 5px; padding: 0 6px; }
+  .f.bad { border-color: var(--danger); }
+  .f.bad::after {
+    content: ""; position: absolute; inset: 0; border-radius: 4px; pointer-events: none;
+    background: repeating-linear-gradient(135deg, rgba(196, 63, 46, .55) 0 8px, rgba(196, 63, 46, .3) 8px 16px);
   }
   .badge {
     position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%);
@@ -275,9 +280,13 @@
     const o = MARGIN * scale;
     Object.assign(p.el.style, {
       left: o + p.x * scale + "px", top: o + p.y * scale + "px",
-      width: p.w * scale + "px", height: p.d * scale + "px", background: p.it.color
+      width: p.w * scale + "px", height: p.d * scale + "px"
     });
-    p.el.querySelector("small").textContent = `${p.w}×${p.d}`;
+    Object.assign(p.art.style, {
+      width: p.it.w * scale + "px", height: p.it.d * scale + "px",
+      transform: `translate(-50%, -50%) rotate(${p.rot * 90}deg)`
+    });
+    p.el.querySelector(".tx small").textContent = `${p.w}×${p.d}`;
     const st = check(p);
     p.el.classList.toggle("bad", st.bad);
     p.el.classList.toggle("sel", selected === p.it.id);
@@ -325,14 +334,48 @@
     else { pill.className = "pill ok"; pill.lastChild.textContent = "全部放得下"; }
   }
 
+  // ===== 俯視插畫（viewBox 單位 = cm）=====
+  function art(it) {
+    const W = it.w, D = it.d;
+    const k = {
+      bed: `<rect x="0" y="0" width="${W}" height="${D}" rx="4" fill="#8b6b4f"/>
+        <rect x="4" y="4" width="${W - 8}" height="${D - 8}" rx="5" fill="#f4f1ea"/>
+        <rect x="14" y="10" width="${W - 28}" height="30" rx="9" fill="#ffffff" stroke="#ddd6c8" stroke-width="1.5"/>
+        <path d="M${W / 2} 14 v22" stroke="#e6e0d3" stroke-width="1.5"/>
+        <rect x="2" y="${D * .38}" width="${W - 4}" height="${D * .62 - 2}" rx="5" fill="#5d86ad"/>
+        <rect x="2" y="${D * .38}" width="${W - 4}" height="16" rx="5" fill="#86a7c7"/>
+        <path d="M14 ${D * .62} q${W * .35} 10 ${W - 28} 0" stroke="#4d749a" stroke-width="2" fill="none"/>
+        <path d="M14 ${D * .8} q${W * .35} 8 ${W - 28} 0" stroke="#4d749a" stroke-width="2" fill="none"/>`,
+      desk: `<rect x="0" y="0" width="${W}" height="${D}" rx="3" fill="#c9955f"/>
+        <g stroke="#b5814c" stroke-width="1.2"><path d="M0 15 H${W}"/><path d="M0 31 H${W}"/><path d="M0 46 H${W}"/></g>
+        <rect x="${W / 2 - 22}" y="8" width="44" height="28" rx="2" fill="#3c4046"/>
+        <rect x="${W / 2 - 19}" y="11" width="38" height="22" rx="1" fill="#7fa6c9"/>
+        <rect x="${W / 2 - 18}" y="40" width="36" height="12" rx="2" fill="#e3e5e8"/>
+        <circle cx="14" cy="14" r="8" fill="#6b8f5e"/><circle cx="14" cy="14" r="4" fill="#87ab76"/>
+        <rect x="${W - 32}" y="30" width="22" height="18" rx="1" fill="#fbfaf6" transform="rotate(-8 ${W - 21} 39)"/>
+        <circle cx="${W - 16}" cy="14" r="6" fill="#f0c75e"/>`,
+      wardrobe: `<rect x="0" y="0" width="${W}" height="${D}" rx="2" fill="#7f9461"/>
+        <rect x="4" y="4" width="${W - 8}" height="${D - 12}" rx="1" fill="#8ea36f"/>
+        <rect x="0" y="${D - 8}" width="${W}" height="8" fill="#6a7d50"/>
+        <path d="M${W / 2} ${D - 8} V${D}" stroke="#4f5f3a" stroke-width="2"/>
+        <rect x="${W / 2 - 7}" y="${D - 6}" width="4" height="4" fill="#e9e4d6"/><rect x="${W / 2 + 3}" y="${D - 6}" width="4" height="4" fill="#e9e4d6"/>
+        <g stroke="#a8bb8a" stroke-width="1.5"><path d="M10 ${D / 2 - 6} H${W - 10}"/></g>`,
+      shelf: `<rect x="0" y="0" width="${W}" height="${D}" rx="2" fill="#9c6f7d"/>
+        <rect x="3" y="3" width="${W - 6}" height="${D - 6}" fill="#7f5865"/>
+        ${[["#d9a441", 4], ["#4f7cac", 6], ["#b5544a", 5], ["#6b8f5e", 7], ["#e6ddc9", 4], ["#d9a441", 6], ["#4f7cac", 5], ["#b5544a", 4], ["#6b8f5e", 6], ["#e6ddc9", 5], ["#b5544a", 6]]
+          .reduce((a, [c, w]) => { if (a.x + w <= W - 4) a.s += `<rect x="${a.x}" y="6" width="${w}" height="${D - 10}" fill="${c}"/>`; a.x += w + 1; return a; }, { x: 5, s: "" }).s}`
+    }[it.kind];
+    return `<svg viewBox="0 0 ${W} ${D}" preserveAspectRatio="none">${k}</svg>`;
+  }
+
   // ===== 動作 =====
   function place(it) {
     if (placed.has(it.id)) return;
     const el = document.createElement("div");
     el.className = "f";
-    el.innerHTML = `<b>${it.name}</b><small></small>`;
+    el.innerHTML = `<div class="art">${art(it)}</div><div class="tx"><b>${it.name}</b><small></small></div>`;
     el.style.zIndex = ++zTop;
-    const p = { it, x: 0, y: 0, w: it.w, d: it.d, el };
+    const p = { it, x: 0, y: 0, w: it.w, d: it.d, rot: 0, el, art: el.querySelector(".art") };
     placed.set(it.id, p);
     plan.appendChild(el);
     enableDrag(p);
@@ -345,6 +388,7 @@
     if (!p) return;
     const cx = p.x + p.w / 2, cy = p.y + p.d / 2;
     [p.w, p.d] = [p.d, p.w];
+    p.rot = (p.rot + 1) % 4;
     p.x = Math.round((cx - p.w / 2) / SNAP) * SNAP;
     p.y = Math.round((cy - p.d / 2) / SNAP) * SNAP;
     clamp(p);
